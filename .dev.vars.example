@@ -1,0 +1,7 @@
+# For testing on your own computer with: npx wrangler pages dev public --d1 DB   (copy to .dev.vars and fill in)
+DISCORD_CLIENT_ID=
+DISCORD_CLIENT_SECRET=
+DISCORD_GUILD_ID=1399391017727164577
+SESSION_SECRET=
+INGEST_SECRET=
+STAFF_ROLE_IDS=
