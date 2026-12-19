@@ -4,8 +4,9 @@ import { randomHex } from "../../../lib/crypto.js";
 import { isSecure } from "../../../lib/session.js";
 
 export async function onRequestGet({ request, env }) {
-  if (!env.DISCORD_CLIENT_ID || !env.DISCORD_CLIENT_SECRET || !env.DISCORD_GUILD_ID || !env.SESSION_SECRET) {
-    return fail(500, "Login isn't set up yet (missing environment variables).");
+  const missing = ["DISCORD_CLIENT_ID", "DISCORD_CLIENT_SECRET", "DISCORD_GUILD_ID", "SESSION_SECRET"].filter((k) => !env[k]);
+  if (missing.length) {
+    return fail(500, "Login isn't set up yet (missing environment variables: " + missing.join(", ") + ").");
   }
   const url = new URL(request.url);
   const state = randomHex(16);
