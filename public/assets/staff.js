@@ -10,20 +10,25 @@
   }).catch(function () { show($h("div", "alert", "The staff area can't be reached right now.")); });
 
   function build() {
-    var tabs = $h("div", "tabs"), logTab = $h("button", "tab", "Moderation log"), statTab = $h("button", "tab", "Session stats");
-    [logTab, statTab].forEach(function (t) { t.type = "button"; tabs.appendChild(t); });
-    var logPane = $h("div"), statPane = $h("div");
-    var wrap = $h("div"); wrap.appendChild(tabs); wrap.appendChild($h("div", "sp40")); wrap.appendChild(logPane); wrap.appendChild(statPane);
+    var defs = [["log", "Moderation log"], ["mod", "New moderation"], ["tickets", "Tickets"], ["stats", "Session stats"]];
+    var tabs = $h("div", "tabs"), wrap = $h("div"), panes = {}, buttons = {};
+    wrap.appendChild(tabs); wrap.appendChild($h("div", "sp40"));
+    defs.forEach(function (d) {
+      var b = $h("button", "tab", d[1]); b.type = "button"; tabs.appendChild(b); buttons[d[0]] = b;
+      panes[d[0]] = $h("div"); wrap.appendChild(panes[d[0]]);
+      b.addEventListener("click", function () { pick(d[0]); });
+    });
     show(wrap);
+    var loaders = { stats: loadStats, mod: buildModerate, tickets: buildTickets };
     function pick(which) {
-      logTab.setAttribute("aria-pressed", which === "log"); statTab.setAttribute("aria-pressed", which === "stats");
-      logPane.hidden = which !== "log"; statPane.hidden = which !== "stats";
-      if (which === "stats" && !statPane.dataset.loaded) { statPane.dataset.loaded = "1"; loadStats(statPane); }
+      defs.forEach(function (d) { buttons[d[0]].setAttribute("aria-pressed", d[0] === which); panes[d[0]].hidden = d[0] !== which; });
+      if (loaders[which] && !panes[which].dataset.loaded) { panes[which].dataset.loaded = "1"; loaders[which](panes[which]); }
+      if (which === "tickets" && panes.tickets.refresh) panes.tickets.refresh();
     }
-    logTab.addEventListener("click", function () { pick("log"); });
-    statTab.addEventListener("click", function () { pick("stats"); });
-    buildLog(logPane);
-    pick(location.hash === "#stats" ? "stats" : "log");
+    buildLog(panes.log);
+    var h = location.hash.slice(1);
+    pick(panes[h] ? h : "log");
+    window.addEventListener("hashchange", function () { var n = location.hash.slice(1); if (panes[n]) pick(n); });
   }
 
   // ---------- moderation log ----------
@@ -105,5 +110,107 @@
         pane.appendChild(d);
       });
     }).catch(function () { pane.appendChild($h("div", "alert", "Couldn't load the stats.")); });
+  }
+
+  // ---------- new moderation (same flow as /moderate: preview, then confirm) ----------
+  function buildModerate(pane) {
+    pane.appendChild($h("p", "", "Log a warning, kick or ban for a Roblox player. You'll see a preview first; nothing is posted until you confirm."));
+    var name = $h("input"); name.type = "text"; name.maxLength = 20; name.autocomplete = "off"; name.placeholder = "Roblox username";
+    var kind = $h("select");
+    [["warning", "Warning"], ["kick", "Kick"], ["ban", "Ban"]].forEach(function (o) { var op = $h("option", "", o[1]); op.value = o[0]; kind.appendChild(op); });
+    var reason = $h("textarea"); reason.maxLength = 500; reason.placeholder = "Why?";
+    var form = $h("div", "panel");
+    form.appendChild($field("Roblox username", name)); form.appendChild($field("Punishment", kind)); form.appendChild($field("Reason", reason));
+    var go = $h("button", "btn primary small", "Preview"); go.type = "button";
+    var row = $h("div", "btnrow"); row.appendChild(go); form.appendChild(row);
+    var out = $h("div");
+    pane.appendChild(form); pane.appendChild(out);
+
+    function say(text, good) { out.textContent = ""; out.appendChild($h("div", "note" + (good ? " good" : ""), text)); }
+    go.addEventListener("click", function () {
+      var u = name.value.trim().replace(/^@/, ""), why = reason.value.trim();
+      if (!/^[A-Za-z0-9_]{3,20}$/.test(u)) return say("That isn't a valid Roblox username (3-20 letters, numbers or underscores).");
+      if (!why) return say("Give a proper reason.");
+      go.disabled = true; say("Looking the player up on Roblox…");
+      $api("/api/roblox?name=" + encodeURIComponent(u)).then(function (res) {
+        go.disabled = false;
+        if (!res.ok) return say(res.data.error || "Couldn't look that player up.");
+        preview(res.data, kind.value, why);
+      }).catch(function () { go.disabled = false; say("Couldn't reach the website."); });
+    });
+
+    function preview(p, k, why) {
+      out.textContent = "";
+      var label = k === "warning" ? "Warning " + (p.warnings + 1) : k === "kick" ? "Kick" : "Ban";
+      var box = $h("div", "preview");
+      var img = $h("img"); img.alt = ""; if (p.avatar || p.headshot) img.src = p.avatar || p.headshot; box.appendChild(img);
+      var d = $h("div"); d.appendChild($h("h3", "", p.name));
+      var dl = $h("dl");
+      [["User ID", p.id], ["Display name", p.display_name], ["Account created", p.created ? $fmt.day(p.created) : "Unknown"], ["Punishment", label], ["Reason", why]].forEach(function (x) {
+        dl.appendChild($h("dt", "", x[0])); dl.appendChild($h("dd", "", x[1]));
+      });
+      d.appendChild(dl); box.appendChild(d);
+      out.appendChild($h("p", "", "Preview: this is what will be posted in the moderation log."));
+      out.appendChild(box);
+      var ok = $h("button", "btn primary small", "Confirm"), cancel = $h("button", "btn small", "Cancel");
+      ok.type = cancel.type = "button";
+      var r = $h("div", "btnrow"); r.appendChild(ok); r.appendChild(cancel); out.appendChild(r);
+      cancel.addEventListener("click", function () { out.textContent = ""; });
+      ok.addEventListener("click", function () {
+        ok.disabled = cancel.disabled = true;
+        $post("/api/moderate", { username: p.name, punishment: k, reason: why }).then(function (res) {
+          if (!res.ok) { ok.disabled = cancel.disabled = false; return say(res.data.error || "That didn't work."); }
+          say("Sent to the bot…");
+          $follow(res.data.id, function (status, message) {
+            say(message || (status === "done" ? "Done." : "That failed."), status === "done");
+            if (status === "done") { name.value = ""; reason.value = ""; }
+          });
+        }).catch(function () { ok.disabled = cancel.disabled = false; say("Couldn't reach the website."); });
+      });
+    }
+  }
+
+  // ---------- open tickets ----------
+  var CATS = { support: "General Support", report: "Report a Player", appeal: "Appeal", other: "Something Else", partnerships: "Partnerships" };
+  function buildTickets(pane) {
+    var note = $h("div"), list = $h("div");
+    pane.appendChild($h("p", "", "Open tickets in the Discord server. The list is refreshed by the bot every few minutes and after tickets open, get claimed or close."));
+    pane.appendChild(note); pane.appendChild(list);
+    function say(text, good) { note.textContent = ""; if (text) note.appendChild($h("div", "note" + (good ? " good" : ""), text)); }
+    function load() {
+      $api("/api/tickets").then(function (res) {
+        list.textContent = "";
+        if (!res.ok) return list.appendChild($h("div", "alert", "Couldn't load the tickets."));
+        if (!res.data.tickets.length) return list.appendChild($h("p", "empty", "No open tickets."));
+        res.data.tickets.forEach(function (t) {
+          var row = $h("div", "tk-row"), left = $h("div");
+          left.appendChild($h("b", "", (CATS[t.category] || t.category) + " \u2013 " + t.user_name));
+          left.appendChild($h("div", "meta", "opened " + $fmt.date(t.created_at) + " \u00b7 " + (t.claimed_by ? "claimed by " + t.claimed_by : "unclaimed")));
+          var b = $h("button", "btn small", "Close"); b.type = "button";
+          row.appendChild(left); row.appendChild(b); list.appendChild(row);
+          b.addEventListener("click", function () { closer(row, t, b); });
+        });
+      }).catch(function () { list.textContent = ""; list.appendChild($h("div", "alert", "Couldn't load the tickets.")); });
+    }
+    function closer(row, t, btn) {
+      btn.hidden = true;
+      var why = $h("textarea"); why.maxLength = 1000; why.placeholder = "Why is this ticket being closed?";
+      var box = $h("div", "panel"); box.appendChild($field("Reason", why));
+      var go = $h("button", "btn primary small", "Close ticket"), no = $h("button", "btn small", "Cancel"); go.type = no.type = "button";
+      var r = $h("div", "btnrow"); r.appendChild(go); r.appendChild(no); box.appendChild(r);
+      row.appendChild(box);
+      no.addEventListener("click", function () { box.remove(); btn.hidden = false; });
+      go.addEventListener("click", function () {
+        if (!why.value.trim()) return say("Write a reason first.");
+        go.disabled = no.disabled = true;
+        $post("/api/tickets/close", { channel_id: t.channel_id, reason: why.value }).then(function (res) {
+          if (!res.ok) { go.disabled = no.disabled = false; return say(res.data.error || "That didn't work."); }
+          say("Sent to the bot…");
+          $follow(res.data.id, function (status, message) { say(message || (status === "done" ? "Done." : "That failed."), status === "done"); load(); });
+        }).catch(function () { go.disabled = no.disabled = false; say("Couldn't reach the website."); });
+      });
+    }
+    pane.refresh = load;
+    load();
   }
 })();

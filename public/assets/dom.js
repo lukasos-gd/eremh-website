@@ -27,3 +27,27 @@ window.$loginBox = function (text) {
   box.appendChild(a);
   return box;
 };
+
+window.$post = function (path, obj) {
+  return fetch(path, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(obj) }).then(function (r) {
+    return r.json().catch(function () { return {}; }).then(function (data) { return { status: r.status, ok: r.ok, data: data }; });
+  });
+};
+// Follows a request the bot is working on until it's finished (or ~90 s pass). done(status, message, data)
+window.$follow = function (id, done) {
+  var tries = 0;
+  (function tick() {
+    $api("/api/request?id=" + encodeURIComponent(id)).then(function (res) {
+      var d = res.data || {};
+      if (res.ok && (d.status === "done" || d.status === "failed")) return done(d.status, d.message || "", d.data);
+      if (++tries > 45) return done("failed", "The bot is taking too long. Check Discord before trying again.", null);
+      setTimeout(tick, 2000);
+    }).catch(function () {
+      if (++tries > 45) return done("failed", "Lost the connection. Check Discord before trying again.", null);
+      setTimeout(tick, 2000);
+    });
+  })();
+};
+window.$field = function (labelText, control) {
+  var wrap = $h("label", "field"); wrap.appendChild($h("span", "", labelText)); wrap.appendChild(control); return wrap;
+};
