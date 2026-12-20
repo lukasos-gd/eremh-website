@@ -12,6 +12,8 @@ import { onRequestGet as leaderboard } from "../functions/api/leaderboard.js";
 import { onRequestGet as moderations } from "../functions/api/moderations.js";
 import { onRequestGet as stats } from "../functions/api/stats.js";
 import { onRequestPost as ingest } from "../functions/api/ingest.js";
+import { onRequestGet as liveApi } from "../functions/api/live.js";
+import { onRequestGet as sessionsApi } from "../functions/api/sessions.js";
 import { createSessionCookie, readSession, SESSION_COOKIE } from "../lib/session.js";
 
 // ---- D1 stand-in ----
@@ -179,3 +181,22 @@ assert.equal(j.totals.sessions, 2); assert.equal(j.totals.avgPlayers, 20); asser
 assert.deepEqual([j.totals.warns, j.totals.kicks, j.totals.bans, j.totals.avgModerators], [4, 1, 1, 2]);
 assert.deepEqual(j.recent.map((x) => x.id), [2, 1]); assert.deepEqual(j.topHosts, [{ host_name: "Host A", sessions: 2 }]);
 console.log("moderations/stats ok");
+
+// ---- live status + public session list ----
+const nowS = Math.floor(Date.now() / 1000);
+r = await call(liveApi, "/api/live");                                                                    assert.deepEqual((await r.json()).live, []);
+r = await call(ingest, "/api/ingest", { method: "POST", headers: auth, body: ingestBody({ live: [{ kind: "normal", host_name: "Host A", started_at: nowS - 600 }, { kind: "snowball", host_name: "Host B", started_at: 0 }] }) });
+assert.deepEqual(await r.json(), { ok: true, moderations: 0, sessions: 0, balances: 0, skipped: 1 });
+r = await call(liveApi, "/api/live"); j = await r.json();
+assert.equal(j.live.length, 1); assert.equal(j.live[0].host_name, "Host A"); assert.equal(j.live[0].kind, "normal");
+r = await call(sessionsApi, "/api/sessions"); j = await r.json();
+assert.equal(j.live.length, 1); assert.equal(j.sessions.length, 2);
+assert.deepEqual(Object.keys(j.sessions[0]).sort(), ["ended_at", "host_name", "id", "kind", "max_players", "started_at"]);   // no moderation counts or notes in public
+await call(ingest, "/api/ingest", { method: "POST", headers: auth, body: ingestBody({ balances: [] }) });
+assert.equal((await (await call(liveApi, "/api/live")).json()).live.length, 1);                          // a request without "live" leaves it alone
+sqlite.prepare("UPDATE live SET updated_at = ?").run(nowS - 3600);
+assert.deepEqual((await (await call(liveApi, "/api/live")).json()).live, []);                           // not refreshed for an hour -> stale, hidden
+await call(ingest, "/api/ingest", { method: "POST", headers: auth, body: ingestBody({ live: [{ kind: "normal", host_name: "Host A", started_at: nowS - 600 }] }) });
+await call(ingest, "/api/ingest", { method: "POST", headers: auth, body: ingestBody({ live: [] }) });
+assert.deepEqual((await (await call(liveApi, "/api/live")).json()).live, []);                           // empty list clears it
+console.log("live/sessions ok");
