@@ -20,6 +20,7 @@ export async function onRequestPost({ request, env }) {
   const db = env.DB;
   const stmts = [];
   const counts = { moderations: 0, sessions: 0, balances: 0, skipped: 0 };
+  const nowSec = Math.floor(Date.now() / 1000);
   const list = (v) => (Array.isArray(v) ? v.slice(0, MAX_ITEMS) : []);
 
   for (const m of list(body.moderations)) {
@@ -50,7 +51,18 @@ export async function onRequestPost({ request, env }) {
     counts.sessions++;
   }
 
-  const now = Math.floor(Date.now() / 1000);
+  // "live" is the full list of sessions running right now (an empty list clears it)
+  if (Array.isArray(body.live)) {
+    stmts.push(db.prepare("DELETE FROM live"));
+    for (const l of body.live.slice(0, 2)) {
+      const started = int(l.started_at, 0);
+      if (!started) { counts.skipped++; continue; }
+      stmts.push(db.prepare("INSERT OR REPLACE INTO live (kind, host_name, started_at, updated_at) VALUES (?,?,?,?)")
+        .bind(l.kind === "snowball" ? "snowball" : "normal", str(l.host_name, 60) || "Unknown", started, nowSec));
+    }
+  }
+
+  const now = nowSec;
   for (const b of list(body.balances)) {
     const uid = idStr(b.user_id), wallet = int(b.wallet, 0), bank = int(b.bank, 0);
     if (!uid || wallet === null || bank === null) { counts.skipped++; continue; }
