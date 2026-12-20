@@ -12,6 +12,15 @@ import { onRequestGet as leaderboard } from "../functions/api/leaderboard.js";
 import { onRequestGet as moderations } from "../functions/api/moderations.js";
 import { onRequestGet as stats } from "../functions/api/stats.js";
 import { onRequestPost as ingest } from "../functions/api/ingest.js";
+import { onRequestGet as robloxApi } from "../functions/api/roblox.js";
+import { onRequestPost as moderateApi } from "../functions/api/moderate.js";
+import { onRequestGet as requestApi } from "../functions/api/request.js";
+import { onRequestGet as ticketsApi } from "../functions/api/tickets/index.js";
+import { onRequestGet as formsApi } from "../functions/api/tickets/forms.js";
+import { onRequestPost as ticketOpenApi } from "../functions/api/tickets/open.js";
+import { onRequestPost as ticketCloseApi } from "../functions/api/tickets/close.js";
+import { onRequestGet as botPending } from "../functions/api/bot/pending.js";
+import { onRequestPost as botResult } from "../functions/api/bot/result.js";
 import { onRequestGet as liveApi } from "../functions/api/live.js";
 import { onRequestGet as sessionsApi } from "../functions/api/sessions.js";
 import { createSessionCookie, readSession, SESSION_COOKIE } from "../lib/session.js";
@@ -200,3 +209,117 @@ await call(ingest, "/api/ingest", { method: "POST", headers: auth, body: ingestB
 await call(ingest, "/api/ingest", { method: "POST", headers: auth, body: ingestBody({ live: [] }) });
 assert.deepEqual((await (await call(liveApi, "/api/live")).json()).live, []);                           // empty list clears it
 console.log("live/sessions ok");
+
+// ---- website -> bot requests ----
+const ORIGIN = "https://eremh.pages.dev";
+const post = (fn, path, who, obj, { origin = ORIGIN, ct = "application/json" } = {}) =>
+  call(fn, path, { method: "POST", headers: { ...(who ? { cookie: who.cookie } : {}), ...(origin ? { origin } : {}), "content-type": ct }, body: JSON.stringify(obj) });
+const staffU = await asUser("1378983256619221134", "Soundsluca", true);
+const memberU = await asUser("4000", "Plain Member", false);
+const mod = { roblox_id: "11096453703", punishment: "warning", reason: "rdming in safe zone" };
+
+assert.equal((await post(moderateApi, "/api/moderate", null, mod)).status, 401);                          // not logged in
+assert.equal((await post(moderateApi, "/api/moderate", memberU, mod)).status, 403);                       // not staff
+assert.equal((await post(moderateApi, "/api/moderate", staffU, mod, { origin: "https://evil.example" })).status, 403);   // other site
+assert.equal((await post(moderateApi, "/api/moderate", staffU, mod, { origin: null })).status, 403);
+assert.equal((await post(moderateApi, "/api/moderate", staffU, mod, { ct: "text/plain" })).status, 415);
+for (const bad of [{ ...mod, roblox_id: "a b" }, { ...mod, roblox_id: "12; DROP" }, { ...mod, roblox_id: 123 }, { ...mod, roblox_id: undefined }, { ...mod, punishment: "explode" }, { ...mod, reason: "   " }, { ...mod, reason: undefined }])
+  assert.equal((await post(moderateApi, "/api/moderate", staffU, bad)).status, 400);
+r = await post(moderateApi, "/api/moderate", staffU, { ...mod, roblox_id: " 11096453703 ", reason: "x".repeat(900) });
+assert.equal(r.status, 200); const reqId = (await r.json()).id;
+assert.equal(JSON.parse(sqlite.prepare("SELECT payload FROM requests WHERE id=?").get(reqId).payload).reason.length, 500);
+assert.equal(JSON.parse(sqlite.prepare("SELECT payload FROM requests WHERE id=?").get(reqId).payload).roblox_id, "11096453703");
+assert.equal((await post(moderateApi, "/api/moderate", staffU, mod)).status, 200);
+assert.equal((await post(moderateApi, "/api/moderate", staffU, mod)).status, 200);
+assert.equal((await post(moderateApi, "/api/moderate", staffU, mod)).status, 429);                         // 3 waiting is the limit
+
+// the person who asked can follow it; nobody else can
+j = await (await call(requestApi, "/api/request?id=" + reqId, { headers: { cookie: staffU.cookie } })).json(); assert.equal(j.status, "pending");
+assert.equal((await call(requestApi, "/api/request?id=" + reqId, { headers: { cookie: memberU.cookie } })).status, 404);
+
+// the bot collects, answers, and can't be impersonated
+assert.equal((await call(botPending, "/api/bot/pending")).status, 401);
+assert.equal((await call(botPending, "/api/bot/pending", { headers: { authorization: "Bearer nope" } })).status, 401);
+assert.equal((await call(botResult, "/api/bot/result", { method: "POST", body: "{}" })).status, 401);
+j = await (await call(botPending, "/api/bot/pending", { headers: auth })).json();
+assert.equal(j.requests.length, 3); assert.equal(j.requests[0].kind, "moderation"); assert.equal(j.requests[0].user_id, "1378983256619221134"); assert.equal(j.requests[0].payload.punishment, "warning");
+assert.equal((await (await call(botPending, "/api/bot/pending", { headers: auth })).json()).requests.length, 0);   // handed out only once
+j = await (await call(requestApi, "/api/request?id=" + reqId, { headers: { cookie: staffU.cookie } })).json(); assert.equal(j.status, "sent");
+await call(botResult, "/api/bot/result", { method: "POST", headers: auth, body: JSON.stringify({ id: reqId, ok: true, message: "Logged Warning 2.", data: { case_id: "123" } }) });
+j = await (await call(requestApi, "/api/request?id=" + reqId, { headers: { cookie: staffU.cookie } })).json();
+assert.deepEqual(j, { status: "done", message: "Logged Warning 2.", data: { case_id: "123" } });
+await call(botResult, "/api/bot/result", { method: "POST", headers: auth, body: JSON.stringify({ id: reqId, ok: false, message: "again" }) });
+assert.equal((await (await call(requestApi, "/api/request?id=" + reqId, { headers: { cookie: staffU.cookie } })).json()).status, "done");   // a finished request can't be rewritten
+// unanswered requests fail instead of being run twice; old waiting ones expire
+sqlite.prepare("UPDATE requests SET sent_at = ? WHERE status='sent'").run(nowS - 1000);
+sqlite.prepare("INSERT INTO requests (id,kind,user_id,user_name,payload,status,created_at) VALUES ('old','moderation','1','x','{}','pending',?)").run(nowS - 1000);
+await call(botPending, "/api/bot/pending", { headers: auth });
+assert.equal(sqlite.prepare("SELECT COUNT(*) c FROM requests WHERE status IN ('pending','sent')").get().c, 0);
+assert.match(sqlite.prepare("SELECT result FROM requests WHERE id='old'").get().result, /Expired/);
+assert.match(sqlite.prepare("SELECT result FROM requests WHERE status='failed' AND id != 'old' LIMIT 1").get().result, /never confirmed/);
+
+// tickets: forms, opening, listing, closing
+j = await (await call(formsApi, "/api/tickets/forms")).json(); assert.equal(Object.keys(j.categories).length, 5);
+const open = (b, who = memberU) => post(ticketOpenApi, "/api/tickets/open", who, b);
+assert.equal((await open({ category: "support", answers: ["help"] }, null)).status, 401);
+assert.equal((await open({ category: "nope", answers: ["x"] })).status, 400);
+assert.equal((await open({ category: "constructor", answers: ["x"] })).status, 400);                     // not a real category even though the object has that property
+assert.equal((await open({ category: "report", answers: ["only one"] })).status, 400);
+assert.equal((await open({ category: "support", answers: ["   "] })).status, 400);
+assert.equal((await open({ category: "support", answers: [{ a: 1 }] })).status, 400);
+r = await open({ category: "report", answers: ["bad_guy", "He did <b>stuff</b>\u0000 " + "y".repeat(2000)] }); assert.equal(r.status, 200);
+const tReq = JSON.parse(sqlite.prepare("SELECT payload FROM requests WHERE id=?").get((await r.json()).id).payload);
+assert.equal(tReq.category, "report"); assert.equal(tReq.answers[1].value.length, 1000); assert.ok(!tReq.answers[1].value.includes("\u0000")); assert.equal(tReq.answers[0].label, "Player's discord/roblox username");
+
+assert.equal((await call(ticketsApi, "/api/tickets", { headers: { cookie: memberU.cookie } })).status, 403);
+assert.deepEqual((await (await call(ticketsApi, "/api/tickets", { headers: { cookie: staffU.cookie } })).json()).tickets, []);
+const tk = [{ channel_id: "900", user_id: "4000", user_name: "Plain Member", category: "report", claimed_by: "Ana", created_at: nowS - 500 }, { channel_id: "bad", user_id: "1", user_name: "x", category: "support", created_at: 5 }];
+r = await call(ingest, "/api/ingest", { method: "POST", headers: auth, body: ingestBody({ tickets: tk }) }); assert.equal((await r.json()).skipped, 1);
+j = await (await call(ticketsApi, "/api/tickets", { headers: { cookie: staffU.cookie } })).json();
+assert.equal(j.tickets.length, 1); assert.equal(j.tickets[0].claimed_by, "Ana"); assert.ok(j.updated_at);
+const close = (b, who = staffU) => post(ticketCloseApi, "/api/tickets/close", who, b);
+assert.equal((await close({ channel_id: "900", reason: "done" }, memberU)).status, 403);
+assert.equal((await close({ channel_id: "901", reason: "done" })).status, 404);                          // not an open ticket
+assert.equal((await close({ channel_id: "900", reason: " " })).status, 400);
+assert.equal((await close({ channel_id: "x", reason: "done" })).status, 400);
+r = await close({ channel_id: "900", reason: "Resolved" }); assert.equal(r.status, 200);
+assert.equal(JSON.parse(sqlite.prepare("SELECT payload FROM requests WHERE id=?").get((await r.json()).id).payload).channel_id, "900");
+await call(ingest, "/api/ingest", { method: "POST", headers: auth, body: ingestBody({ tickets: [] }) });
+assert.deepEqual((await (await call(ticketsApi, "/api/tickets", { headers: { cookie: staffU.cookie } })).json()).tickets, []);
+
+// roblox lookup (fake Roblox)
+const fetchBefore = globalThis.fetch; const lookups = [];
+globalThis.fetch = async (url, init) => {
+    const u = String(url);
+  const ok = (d) => new Response(JSON.stringify(d), { status: 200 });
+  if (u.endsWith("/usernames/users")) { lookups.push(JSON.parse(init.body)); return JSON.parse(init.body).usernames[0].toLowerCase() === "swiftalt2" ? ok({ data: [{ id: 11096453703, name: "swiftALT2", displayName: "Swift" }] }) : ok({ data: [] }); }
+  if (u.includes("/v1/users/11096453703")) return ok({ name: "swiftALT2", displayName: "Swift", created: "2013-03-04T01:35:53.07Z" });
+  if (u.includes("/v1/users/2222222")) return ok({ name: "oldacc", displayName: "Old", created: "2020-01-01T00:00:00Z", isBanned: true });
+  if (u.includes("/v1/users/3333333")) return new Response("{}", { status: 404 });
+  if (u.includes("avatar-headshot")) return ok({ data: [{ state: "Completed", imageUrl: "https://tr.rbxcdn.com/h.png" }] });
+  if (u.includes("thumbnails")) return ok({ data: [{ state: "Completed", imageUrl: "https://evil.example/a.png" }] });
+  return new Response("no", { status: 500 });
+};
+assert.equal((await call(robloxApi, "/api/roblox?name=swiftalt2", { headers: { cookie: memberU.cookie } })).status, 403);
+assert.equal((await call(robloxApi, "/api/roblox?name=a b", { headers: { cookie: staffU.cookie } })).status, 400);
+assert.equal((await call(robloxApi, "/api/roblox?name=nobody_here", { headers: { cookie: staffU.cookie } })).status, 404);
+sqlite.prepare("INSERT OR REPLACE INTO moderations VALUES ('w1','11096453703','swiftalt2','warning',1,'x','5','Ana',?)").run(nowS);
+j = await (await call(robloxApi, "/api/roblox?name=@swiftalt2", { headers: { cookie: staffU.cookie } })).json();
+assert.deepEqual([j.id, j.name, j.display_name, j.created, j.headshot, j.avatar, j.warnings, j.banned, j.by], ["11096453703", "swiftALT2", "Swift", 1362360953, "https://tr.rbxcdn.com/h.png", null, 1, false, "name"]);   // foreign image hosts are dropped
+assert.deepEqual(lookups.at(-1), { usernames: ["swiftalt2"], excludeBannedUsers: false });              // the username is searched exactly as typed, banned accounts included
+lookups.length = 0;
+j = await (await call(robloxApi, "/api/roblox?name=SwiftAlt2", { headers: { cookie: staffU.cookie } })).json(); assert.equal(j.id, "11096453703"); assert.deepEqual(lookups.at(-1).usernames, ["SwiftAlt2"]);
+lookups.length = 0;
+for (const typed of ["11096453703", " https://www.roblox.com/users/11096453703/profile ", "https://www.roblox.com/en/users/11096453703/profile", "roblox.com/users/11096453703"]) {
+  j = await (await call(robloxApi, "/api/roblox?name=" + encodeURIComponent(typed), { headers: { cookie: staffU.cookie } })).json();
+  assert.deepEqual([j.id, j.by], ["11096453703", "id"], typed);
+}
+assert.equal(lookups.length, 0);                                                                          // a user ID never goes through a name search
+j = await (await call(robloxApi, "/api/roblox?name=2222222", { headers: { cookie: staffU.cookie } })).json(); assert.equal(j.banned, true);
+r = await call(robloxApi, "/api/roblox?name=3333333", { headers: { cookie: staffU.cookie } }); assert.equal(r.status, 404); assert.match((await r.json()).error, /user ID/);
+assert.equal((await call(robloxApi, "/api/roblox?name=" + encodeURIComponent("12 34"), { headers: { cookie: staffU.cookie } })).status, 400);
+assert.equal((await call(robloxApi, "/api/roblox?name=" + encodeURIComponent("https://evil.example/users/5/profile"), { headers: { cookie: staffU.cookie } })).status, 400);   // not a Roblox link, not a name, not a number
+globalThis.fetch = async () => { throw new Error("down"); };
+assert.equal((await call(robloxApi, "/api/roblox?name=swiftalt2", { headers: { cookie: staffU.cookie } })).status, 502);
+globalThis.fetch = fetchBefore;
+console.log("web requests ok");

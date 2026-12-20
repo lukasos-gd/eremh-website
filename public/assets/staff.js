@@ -115,12 +115,12 @@
   // ---------- new moderation (same flow as /moderate: preview, then confirm) ----------
   function buildModerate(pane) {
     pane.appendChild($h("p", "", "Log a warning, kick or ban for a Roblox player. You'll see a preview first; nothing is posted until you confirm."));
-    var name = $h("input"); name.type = "text"; name.maxLength = 20; name.autocomplete = "off"; name.placeholder = "Roblox username";
+    var name = $h("input"); name.type = "text"; name.maxLength = 120; name.autocomplete = "off"; name.placeholder = "Username, user ID or profile link";
     var kind = $h("select");
     [["warning", "Warning"], ["kick", "Kick"], ["ban", "Ban"]].forEach(function (o) { var op = $h("option", "", o[1]); op.value = o[0]; kind.appendChild(op); });
     var reason = $h("textarea"); reason.maxLength = 500; reason.placeholder = "Why?";
     var form = $h("div", "panel");
-    form.appendChild($field("Roblox username", name)); form.appendChild($field("Punishment", kind)); form.appendChild($field("Reason", reason));
+    form.appendChild($field("Roblox player", name)); form.appendChild($field("Punishment", kind)); form.appendChild($field("Reason", reason));
     var go = $h("button", "btn primary small", "Preview"); go.type = "button";
     var row = $h("div", "btnrow"); row.appendChild(go); form.appendChild(row);
     var out = $h("div");
@@ -128,8 +128,8 @@
 
     function say(text, good) { out.textContent = ""; out.appendChild($h("div", "note" + (good ? " good" : ""), text)); }
     go.addEventListener("click", function () {
-      var u = name.value.trim().replace(/^@/, ""), why = reason.value.trim();
-      if (!/^[A-Za-z0-9_]{3,20}$/.test(u)) return say("That isn't a valid Roblox username (3-20 letters, numbers or underscores).");
+      var u = name.value.trim(), why = reason.value.trim();
+      if (!u) return say("Type the player's Roblox username, user ID or profile link.");
       if (!why) return say("Give a proper reason.");
       go.disabled = true; say("Looking the player up on Roblox…");
       $api("/api/roblox?name=" + encodeURIComponent(u)).then(function (res) {
@@ -146,11 +146,15 @@
       var img = $h("img"); img.alt = ""; if (p.avatar || p.headshot) img.src = p.avatar || p.headshot; box.appendChild(img);
       var d = $h("div"); d.appendChild($h("h3", "", p.name));
       var dl = $h("dl");
-      [["User ID", p.id], ["Display name", p.display_name], ["Account created", p.created ? $fmt.day(p.created) : "Unknown"], ["Punishment", label], ["Reason", why]].forEach(function (x) {
+      [["Username", p.name], ["User ID", p.id], ["Display name", p.display_name], ["Account created", p.created ? $fmt.day(p.created) : "Unknown"], ["Punishment", label], ["Reason", why]].forEach(function (x) {
         dl.appendChild($h("dt", "", x[0])); dl.appendChild($h("dd", "", x[1]));
       });
+      var link = $h("a", "", "Open this account on Roblox to double-check"); link.href = "https://www.roblox.com/users/" + encodeURIComponent(p.id) + "/profile"; link.target = "_blank"; link.rel = "noopener noreferrer";
+      dl.appendChild($h("dt", "", "Check")); var dd = $h("dd"); dd.appendChild(link); dl.appendChild(dd);
       d.appendChild(dl); box.appendChild(d);
       out.appendChild($h("p", "", "Preview: this is what will be posted in the moderation log."));
+      if (p.banned) out.appendChild($h("div", "note", "Roblox shows this account as banned. Make sure it's the account you mean."));
+      out.appendChild($h("p", "", p.by === "id" ? "Found by user ID." : "Found by the exact username. Roblox ignores capital letters in names, so there is only one account with this name. If it's the wrong player, paste their profile link or user ID instead."));
       out.appendChild(box);
       var ok = $h("button", "btn primary small", "Confirm"), cancel = $h("button", "btn small", "Cancel");
       ok.type = cancel.type = "button";
@@ -158,7 +162,7 @@
       cancel.addEventListener("click", function () { out.textContent = ""; });
       ok.addEventListener("click", function () {
         ok.disabled = cancel.disabled = true;
-        $post("/api/moderate", { username: p.name, punishment: k, reason: why }).then(function (res) {
+        $post("/api/moderate", { roblox_id: String(p.id), punishment: k, reason: why }).then(function (res) {
           if (!res.ok) { ok.disabled = cancel.disabled = false; return say(res.data.error || "That didn't work."); }
           say("Sent to the bot…");
           $follow(res.data.id, function (status, message) {
