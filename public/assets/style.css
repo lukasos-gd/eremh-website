@@ -1,6 +1,6 @@
-/* EREMH - emergency-services look: shades of blue, Battenburg checks, hard edges, no glow. */
+/* EREMH - the logo's blue and yellow, Battenburg checks, hard edges, no glow. */
 :root{
-  --paper:#eef4fc; --ink:#0a1f44; --yellow:#5eb0ff; --blue:#1d5fd1; --pale:#a9d3ff; --red:#1d5fd1; --orange:#1d5fd1;
+  --paper:#dfe9fb; --ink:#0a1f44; --eu:#01198c; --yellow:#ffdd00; --blue:#0a35c4; --pale:#bcd3f7; --red:#ffdd00; --orange:#ffdd00;
   --rule:2px solid var(--ink); --max:1060px;
   --head:"Arial Black","Helvetica Neue",Helvetica,Arial,sans-serif;
   --body:"Helvetica Neue",Helvetica,Arial,sans-serif;
@@ -195,3 +195,30 @@ h2.sub{font-size:1.2rem;margin:34px 0 14px}
 .tk-row b{display:block}.tk-row .meta{font-family:var(--mono);font-size:.78rem}
 @media(max-width:700px){.tk-row{grid-template-columns:1fr}.preview{grid-template-columns:1fr}}
 .tk-row .panel{grid-column:1/-1}
+
+/* ---- colour: the logo's blue and yellow ---- */
+header.site,footer.site,.dark{background:var(--eu)}
+@media(max-width:700px){nav.main{background:var(--eu)}}
+.hero{background:var(--eu) url(stars.svg) no-repeat right -70px center/min(460px,44vw);color:#fff;padding:70px 0 64px}
+.hero .kicker::before{background:var(--yellow)}
+.hero h1 mark{background:var(--yellow);color:var(--ink)}
+.hero .btn{background:#fff}
+.hero .btn.primary{background:var(--yellow)}
+.hero .btn:hover{box-shadow:5px 5px 0 var(--ink)}
+.strip{background:var(--yellow);border-block:var(--rule)}
+.strip div.cell+div.cell{border-left-color:var(--ink)}
+.step{background:var(--eu);color:#fff;border-right-color:var(--ink)}
+.step .big{background:var(--yellow);color:var(--ink)}
+.rows .row:hover{background:rgba(255,255,255,.55)}
+.sec-head .n{background:var(--eu);color:var(--yellow)}
+.page-head{background:var(--eu);color:#fff;box-shadow:0 0 0 100vmax var(--eu);clip-path:inset(0 -100vmax -1px);margin-bottom:36px;padding:52px 0 40px}
+.page-head .kicker::before{background:var(--yellow)}
+.page-head p{opacity:.92}
+.tab[aria-pressed="true"]{background:var(--eu);color:var(--yellow)}
+.cat h2{border-bottom-color:var(--eu)}
+.stamp.ban{background:var(--eu);border-color:var(--eu)}
+.top3 .pos,.badge-staff,ol.plain li::before{background:var(--eu)}
+.lb-row.me{background:#fff}
+a{color:var(--blue)}
+.dark a{color:var(--yellow)}
+@media(max-width:700px){.hero{background-position:right -110px top 24px;background-size:340px}}
