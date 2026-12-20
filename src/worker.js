@@ -5,6 +5,8 @@ import * as me from "../functions/api/me.js";
 import * as leaderboard from "../functions/api/leaderboard.js";
 import * as moderations from "../functions/api/moderations.js";
 import * as stats from "../functions/api/stats.js";
+import * as live from "../functions/api/live.js";
+import * as sessions from "../functions/api/sessions.js";
 import * as ingest from "../functions/api/ingest.js";
 import * as login from "../functions/api/auth/login.js";
 import * as callback from "../functions/api/auth/callback.js";
@@ -15,6 +17,8 @@ const ROUTES = {
   "/api/leaderboard": leaderboard,
   "/api/moderations": moderations,
   "/api/stats": stats,
+  "/api/live": live,
+  "/api/sessions": sessions,
   "/api/ingest": ingest,
   "/api/auth/login": login,
   "/api/auth/callback": callback,
