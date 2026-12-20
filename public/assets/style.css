@@ -175,3 +175,6 @@ button.btn{font-family:var(--body);cursor:pointer}
 h2.sub{font-size:1.2rem;margin:34px 0 14px}
 .hostlist{margin:0;padding:0;list-style:none}
 .hostlist li{display:flex;justify-content:space-between;padding:10px 0;border-bottom:var(--rule)}
+.live{background:var(--ink);color:#fff}
+.live-row{display:flex;align-items:center;gap:14px;padding-top:11px;padding-bottom:11px;font-weight:700}
+.live-dot{background:var(--yellow);color:var(--ink);font:800 .72rem var(--mono);text-transform:uppercase;letter-spacing:.1em;padding:3px 9px}
