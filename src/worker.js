@@ -7,6 +7,15 @@ import * as moderations from "../functions/api/moderations.js";
 import * as stats from "../functions/api/stats.js";
 import * as live from "../functions/api/live.js";
 import * as sessions from "../functions/api/sessions.js";
+import * as roblox from "../functions/api/roblox.js";
+import * as moderate from "../functions/api/moderate.js";
+import * as requestStatus from "../functions/api/request.js";
+import * as ticketsList from "../functions/api/tickets/index.js";
+import * as ticketsForms from "../functions/api/tickets/forms.js";
+import * as ticketsOpen from "../functions/api/tickets/open.js";
+import * as ticketsClose from "../functions/api/tickets/close.js";
+import * as botPending from "../functions/api/bot/pending.js";
+import * as botResult from "../functions/api/bot/result.js";
 import * as ingest from "../functions/api/ingest.js";
 import * as login from "../functions/api/auth/login.js";
 import * as callback from "../functions/api/auth/callback.js";
@@ -19,6 +28,15 @@ const ROUTES = {
   "/api/stats": stats,
   "/api/live": live,
   "/api/sessions": sessions,
+  "/api/roblox": roblox,
+  "/api/moderate": moderate,
+  "/api/request": requestStatus,
+  "/api/tickets": ticketsList,
+  "/api/tickets/forms": ticketsForms,
+  "/api/tickets/open": ticketsOpen,
+  "/api/tickets/close": ticketsClose,
+  "/api/bot/pending": botPending,
+  "/api/bot/result": botResult,
   "/api/ingest": ingest,
   "/api/auth/login": login,
   "/api/auth/callback": callback,
