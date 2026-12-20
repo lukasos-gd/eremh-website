@@ -1,0 +1,15 @@
+# Settings for running the site as a Cloudflare Worker (eremh.lukasos.workers.dev).
+name = "eremh"                       # must match the Worker's name in the dashboard
+main = "src/worker.js"
+compatibility_date = "2025-09-01"
+keep_vars = true                     # don't wipe the variables you typed into the dashboard
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "eremh"
+database_id = "b1ec4649-23f3-4268-b50b-da6013b67149"

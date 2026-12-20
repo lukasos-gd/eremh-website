@@ -1,0 +1,12 @@
+node_modules/
+.wrangler/
+.dev.vars
+.env
+# if the bot lives in a folder of this repo: never commit its secrets or live data
+bot/.env
+bot/database.json
+bot/whitelist.json
+bot/economy_database.json
+bot/advent_database.json
+bot/link_channels.json
+__pycache__/
