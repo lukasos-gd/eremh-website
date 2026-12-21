@@ -220,5 +220,6 @@ header.site,footer.site,.dark{background:var(--eu)}
 .top3 .pos,.badge-staff,ol.plain li::before{background:var(--eu)}
 .lb-row.me{background:#fff}
 a{color:var(--blue)}
-.dark a{color:var(--yellow)}
+.dark a:not(.btn),.step a,footer.site a,.hero a:not(.btn),.page-head a:not(.btn){color:var(--yellow)}
+.dark a:not(.btn):hover,.step a:hover,footer.site a:hover,.hero a:not(.btn):hover,.page-head a:not(.btn):hover{color:#fff}
 @media(max-width:700px){.hero{background-position:right -110px top 24px;background-size:340px}}
