@@ -1,5 +1,5 @@
 (function () {
-  var box = document.getElementById("portal");
+  var box = document.getElementById("dashboard");
   var errors = {
     denied: "You cancelled the login.",
     not_member: "You need to be a member of our Discord server to log in.",
@@ -48,6 +48,6 @@
     wrap.appendChild(btns);
     show(wrap);
   }).catch(function () {
-    show($h("div", "alert", "The portal can't be reached right now. If you opened this file from your computer, it only works once the site is online."));
+    show($h("div", "alert", "The dashboard can't be reached right now. If you opened this file from your computer, it only works once the site is online."));
   });
 })();

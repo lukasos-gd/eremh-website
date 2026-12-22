@@ -1,4 +1,4 @@
-// Tiny helpers shared by the portal pages. Everything is built with textContent, never innerHTML.
+// Tiny helpers shared by the dashboard pages. Everything is built with textContent, never innerHTML.
 window.$h = function (tag, cls, text) {
   var e = document.createElement(tag);
   if (cls) e.className = cls;

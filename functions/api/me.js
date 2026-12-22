@@ -19,7 +19,7 @@ export async function onRequestGet({ request, env }) {
       ).bind(Math.floor(Date.now() / 1000) - FRESH_SECONDS, total).first();
       balance = { wallet: row.wallet, bank: row.bank, total, rank: (ahead?.c ?? 0) + 1, updatedAt: row.updated_at };
     }
-  } catch { /* the database may not be set up yet - the portal still works without a balance */ }
+  } catch { /* the database may not be set up yet - the dashboard still works without a balance */ }
 
   return json({
     loggedIn: true,

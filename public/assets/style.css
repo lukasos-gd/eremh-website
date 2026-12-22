@@ -29,7 +29,7 @@ nav.main a{color:var(--paper);text-decoration:none;text-transform:uppercase;font
 nav.main a:hover{background:rgba(255,255,255,.12)}
 nav.main a[aria-current="page"]{background:var(--yellow);color:var(--ink)}
 .menu-btn{display:none;background:var(--yellow);color:var(--ink);border:0;font:700 .8rem var(--body);letter-spacing:.1em;text-transform:uppercase;padding:9px 14px;cursor:pointer}
-@media(max-width:700px){
+@media(max-width:880px){
   .brand span{display:none}
   .menu-btn{display:block}
   nav.main{display:none;position:absolute;top:58px;left:0;right:0;flex-direction:column;background:var(--ink);padding:8px 20px 16px;border-top:1px solid rgba(255,255,255,.2)}
@@ -134,7 +134,7 @@ footer .row2{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-betw
 .pt0{padding-top:0}.pt20{padding-top:20px}.pt4{padding-top:4px}.sp40{height:40px}.sp60{height:60px}
 [hidden]{display:none!important}
 
-/* ---- portal / staff ---- */
+/* ---- dashboard / staff ---- */
 .panel{border:var(--rule);background:#fff;padding:22px}
 .panel p:last-child{margin-bottom:0}
 .profile{display:flex;align-items:center;gap:16px;margin-bottom:20px}
@@ -198,7 +198,7 @@ h2.sub{font-size:1.2rem;margin:34px 0 14px}
 
 /* ---- colour: the logo's blue and yellow ---- */
 header.site,footer.site,.dark{background:var(--eu)}
-@media(max-width:700px){nav.main{background:var(--eu)}}
+@media(max-width:880px){nav.main{background:var(--eu)}}
 .hero{background:var(--eu) url(stars.svg) no-repeat right -70px center/min(460px,44vw);color:#fff;padding:70px 0 64px}
 .hero .kicker::before{background:var(--yellow)}
 .hero h1 mark{background:var(--yellow);color:var(--ink)}
@@ -223,3 +223,21 @@ a{color:var(--blue)}
 .dark a:not(.btn),.step a,footer.site a,.hero a:not(.btn),.page-head a:not(.btn){color:var(--yellow)}
 .dark a:not(.btn):hover,.step a:hover,footer.site a:hover,.hero a:not(.btn):hover,.page-head a:not(.btn):hover{color:#fff}
 @media(max-width:700px){.hero{background-position:right -110px top 24px;background-size:340px}}
+
+/* ---- no white boxes: panels, forms and bars use the logo blue ---- */
+.panel,.preview{background:var(--eu);color:#fff;border-color:var(--ink)}
+.panel a:not(.btn),.preview a{color:var(--yellow)}
+.panel a:not(.btn):hover,.preview a:hover{color:#fff}
+.preview img{border-color:#fff;background:var(--ink)}
+.field input,.field select,.field textarea,#q{background:var(--eu);color:#fff;border:2px solid #6f8af0}
+.field input:focus,.field select:focus,.field textarea:focus,#q:focus{outline:3px solid var(--yellow);outline-offset:1px;border-color:var(--yellow)}
+.field input::placeholder,.field textarea::placeholder,#q::placeholder{color:rgba(255,255,255,.62)}
+.field select option{background:var(--eu);color:#fff}
+.field>span{color:inherit}
+.track{background:var(--eu)}
+.fill{background:var(--yellow)}
+.hero .btn:not(.primary){background:transparent;color:#fff;border-color:#fff}
+.hero .btn:not(.primary):hover{background:rgba(255,255,255,.14)}
+.tab:hover{background:var(--pale)}
+.lb-row.me{background:var(--yellow)}
+@media(max-width:1180px) and (min-width:881px){nav.main a{padding-left:9px;padding-right:9px;letter-spacing:.04em}.brand span{display:none}}

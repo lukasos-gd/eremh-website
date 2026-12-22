@@ -133,7 +133,7 @@ globalThis.fetch = async (url, init = {}) => {
 const cb = (qs, cookie) => call(callback, "/api/auth/callback?" + qs, { headers: cookie ? { cookie } : {} });
 discord = { roles: ["1", "501"], nick: "Nick" };
 r = await cb(`code=c&state=${state}`, `eremh_state=${state}`);
-assert.equal(r.status, 302); assert.equal(r.headers.get("location"), "/portal.html");
+assert.equal(r.status, 302); assert.equal(r.headers.get("location"), "/dashboard.html");
 s = await readSession(new Request("https://x.dev/", { headers: { cookie: cookieOf(r, SESSION_COOKIE) } }), env);
 assert.deepEqual(s, { uid: "123456789012345678", name: "Nick", avatar: "abc", staff: true });
 assert.match(r.headers.getSetCookie().join("|"), /eremh_state=;.*Max-Age=0/);
@@ -141,12 +141,12 @@ discord = { roles: ["1", "2"] };
 r = await cb(`code=c&state=${state}`, `eremh_state=${state}`);
 s = await readSession(new Request("https://x.dev/", { headers: { cookie: cookieOf(r, SESSION_COOKIE) } }), env);
 assert.deepEqual([s.name, s.staff], ["Luca", false]);                                                         // no nick -> global name; no staff role
-discord = { status: 404 }; r = await cb(`code=c&state=${state}`, `eremh_state=${state}`); assert.equal(r.headers.get("location"), "/portal.html?error=not_member"); assert.equal(cookieOf(r, SESSION_COOKIE), "");
-discord = { roles: [], tokenFail: true }; r = await cb(`code=c&state=${state}`, `eremh_state=${state}`); assert.equal(r.headers.get("location"), "/portal.html?error=failed");
-discord = { roles: [] }; r = await cb(`code=c&state=WRONG`, `eremh_state=${state}`); assert.equal(r.headers.get("location"), "/portal.html?error=failed");
-r = await cb(`code=c&state=${state}`); assert.equal(r.headers.get("location"), "/portal.html?error=failed");   // no state cookie
-r = await cb(`error=access_denied&state=${state}`, `eremh_state=${state}`); assert.equal(r.headers.get("location"), "/portal.html?error=denied");
-discord = { status: 500 }; r = await cb(`code=c&state=${state}`, `eremh_state=${state}`); assert.equal(r.headers.get("location"), "/portal.html?error=failed");
+discord = { status: 404 }; r = await cb(`code=c&state=${state}`, `eremh_state=${state}`); assert.equal(r.headers.get("location"), "/dashboard.html?error=not_member"); assert.equal(cookieOf(r, SESSION_COOKIE), "");
+discord = { roles: [], tokenFail: true }; r = await cb(`code=c&state=${state}`, `eremh_state=${state}`); assert.equal(r.headers.get("location"), "/dashboard.html?error=failed");
+discord = { roles: [] }; r = await cb(`code=c&state=WRONG`, `eremh_state=${state}`); assert.equal(r.headers.get("location"), "/dashboard.html?error=failed");
+r = await cb(`code=c&state=${state}`); assert.equal(r.headers.get("location"), "/dashboard.html?error=failed");   // no state cookie
+r = await cb(`error=access_denied&state=${state}`, `eremh_state=${state}`); assert.equal(r.headers.get("location"), "/dashboard.html?error=denied");
+discord = { status: 500 }; r = await cb(`code=c&state=${state}`, `eremh_state=${state}`); assert.equal(r.headers.get("location"), "/dashboard.html?error=failed");
 globalThis.fetch = realFetch;
 r = await call(logout, "/api/auth/logout", { method: "POST" }); assert.match(r.headers.get("set-cookie"), /Max-Age=0/);
 console.log("login ok");

@@ -10,7 +10,7 @@ export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
   const secure = isSecure(request);
   const dropState = setCookie("eremh_state", "", { maxAge: 0, path: "/api/auth", secure });
-  const back = (why) => redirect(`/portal.html?error=${why}`, [["set-cookie", dropState]]);
+  const back = (why) => redirect(`/dashboard.html?error=${why}`, [["set-cookie", dropState]]);
 
   if (url.searchParams.get("error")) return back("denied");
   const code = url.searchParams.get("code");
@@ -49,7 +49,7 @@ export async function onRequestGet({ request, env }) {
       avatar: user.avatar || null,
       staff: hasStaffRole(member.roles, env),
     });
-    return redirect("/portal.html", [["set-cookie", cookie], ["set-cookie", dropState]]);
+    return redirect("/dashboard.html", [["set-cookie", cookie], ["set-cookie", dropState]]);
   } catch {
     return back("failed");
   }
