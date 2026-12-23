@@ -65,6 +65,10 @@ The site can ask the bot to do things: log a moderation (staff), open a ticket (
 
 `apply.html` lets logged-in members apply (moderator application + any form HR made). `hr.html` is for people with the HR role: review/accept/deny, add an application for someone, make/open/close/delete forms. HR is the role `1551281688376643605` by default; to change it, add a Worker variable `HR_ROLE_IDS` (role IDs separated by commas). The bot does the real work (the website only asks), and re-checks the HR role. People who just got the role must log out and in again.
 
+## SSU page
+
+`ssu.html` (link "SSU" for people with the SSU role `1551576889275981844`, change with a Worker variable `SSU_ROLE_IDS`) lets them start, post a vote for, and end normal, snowball and Christmas sessions. The bot posts it in Discord exactly like the slash commands and re-checks the role. Log out and in again after getting the role.
+
 ## Who counts as staff
 Anyone with a role listed in `STAFF_ROLE_IDS`. It's checked when someone logs in (their login lasts 6 hours), and the API checks it again on every staff request.
 Change the list in Cloudflare and redeploy; people get the new access the next time they log in.

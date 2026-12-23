@@ -20,6 +20,7 @@ import * as hrApplications from "../functions/api/hr/applications.js";
 import * as hrDecide from "../functions/api/hr/decide.js";
 import * as hrAdd from "../functions/api/hr/add.js";
 import * as hrForms from "../functions/api/hr/forms.js";
+import * as ssu from "../functions/api/ssu.js";
 import * as botPending from "../functions/api/bot/pending.js";
 import * as botResult from "../functions/api/bot/result.js";
 import * as ingest from "../functions/api/ingest.js";
@@ -47,6 +48,7 @@ const ROUTES = {
   "/api/hr/decide": hrDecide,
   "/api/hr/add": hrAdd,
   "/api/hr/forms": hrForms,
+  "/api/ssu": ssu,
   "/api/bot/pending": botPending,
   "/api/bot/result": botResult,
   "/api/ingest": ingest,

@@ -29,7 +29,8 @@ import { onRequestGet as hrAppsApi } from "../functions/api/hr/applications.js";
 import { onRequestPost as hrDecideApi } from "../functions/api/hr/decide.js";
 import { onRequestPost as hrAddApi } from "../functions/api/hr/add.js";
 import { onRequestGet as hrFormsGet, onRequestPost as hrFormsPost } from "../functions/api/hr/forms.js";
-import { hasHrRole } from "../lib/auth.js";
+import { hasHrRole, hasSsuRole } from "../lib/auth.js";
+import { onRequestGet as ssuGet, onRequestPost as ssuPost } from "../functions/api/ssu.js";
 import { createSessionCookie, readSession, SESSION_COOKIE } from "../lib/session.js";
 
 // ---- D1 stand-in ----
@@ -49,8 +50,8 @@ const env = { DB, DISCORD_CLIENT_ID: "111", DISCORD_CLIENT_SECRET: "shh", DISCOR
 const call = (fn, path, { method = "GET", headers = {}, body, e = env } = {}) =>
   fn({ request: new Request("https://eremh.pages.dev" + path, { method, headers, body }), env: e });
 const cookieOf = (res, name) => (res.headers.getSetCookie().find((c) => c.startsWith(name + "=")) || "").split(";")[0];
-const asUser = async (uid, name, staff, hr = false) => {
-  const c = await createSessionCookie(new Request("https://x.dev/"), env, { uid, name, avatar: null, staff, hr });
+const asUser = async (uid, name, staff, hr = false, ssu = false) => {
+  const c = await createSessionCookie(new Request("https://x.dev/"), env, { uid, name, avatar: null, staff, hr, ssu });
   return { cookie: c.split(";")[0] };
 };
 const ingestBody = (o) => JSON.stringify(o);
@@ -96,7 +97,7 @@ console.log("ingest ok");
 // ---- session cookie ----
 const staff = await asUser("20", "Staffer", true), plain = await asUser("21", "Plain", false);
 let s = await readSession(new Request("https://x.dev/", { headers: { cookie: staff.cookie } }), env);
-assert.deepEqual(s, { uid: "20", name: "Staffer", avatar: null, staff: true, hr: false });
+assert.deepEqual(s, { uid: "20", name: "Staffer", avatar: null, staff: true, hr: false, ssu: false });
 const tampered = staff.cookie.replace(/\.[^.]+$/, ".AAAA");
 assert.equal(await readSession(new Request("https://x.dev/", { headers: { cookie: tampered } }), env), null);
 const forged = `${SESSION_COOKIE}=${btoa(JSON.stringify({ uid: "1", staff: true, exp: 9e9 })).replace(/=/g, "")}.${staff.cookie.split(".").pop()}`;
@@ -142,7 +143,7 @@ discord = { roles: ["1", "501"], nick: "Nick" };
 r = await cb(`code=c&state=${state}`, `eremh_state=${state}`);
 assert.equal(r.status, 302); assert.equal(r.headers.get("location"), "/dashboard.html");
 s = await readSession(new Request("https://x.dev/", { headers: { cookie: cookieOf(r, SESSION_COOKIE) } }), env);
-assert.deepEqual(s, { uid: "123456789012345678", name: "Nick", avatar: "abc", staff: true, hr: false });
+assert.deepEqual(s, { uid: "123456789012345678", name: "Nick", avatar: "abc", staff: true, hr: false, ssu: false });
 assert.match(r.headers.getSetCookie().join("|"), /eremh_state=;.*Max-Age=0/);
 discord = { roles: ["1", "2"] };
 r = await cb(`code=c&state=${state}`, `eremh_state=${state}`);
@@ -409,4 +410,19 @@ r = await formPost({ action: "save", title: " Event team ", description: "d", qu
 assert.deepEqual(JSON.parse(sqlite.prepare("SELECT payload FROM requests WHERE id=?").get((await r.json()).id).payload),
   { action: "save", id: null, title: "Event team", description: "d", questions: ["Why?", "How?"], accept_role_id: "123", open: true });
 console.log("applications ok");
+
+// ---- SSU sessions ----
+assert.equal(hasSsuRole(["1551576889275981844"], {}), true); assert.equal(hasSsuRole(["1"], {}), false); assert.equal(hasSsuRole(["9"], { SSU_ROLE_IDS: "8,9" }), true);
+const ssuU = await asUser("7100", "Sam SSU", false, false, true);
+assert.equal((await call(ssuGet, "/api/ssu")).status, 401);
+assert.equal((await call(ssuGet, "/api/ssu", { headers: { cookie: hrU.cookie } })).status, 403);                         // HR/staff alone is not SSU
+assert.equal((await post(ssuPost, "/api/ssu", staffU, { action: "start", kind: "normal" })).status, 403);
+r = await call(ssuGet, "/api/ssu", { headers: { cookie: ssuU.cookie } }); assert.equal(r.status, 200); assert.equal(r.headers.get("cache-control"), "no-store");
+const sp = (b) => post(ssuPost, "/api/ssu", ssuU, b);
+for (const bad of [{}, { action: "start", kind: "weird" }, { action: "explode", kind: "normal" }, { action: "vote", kind: "normal" }, { action: "vote", kind: "normal", votes_required: 0 },
+  { action: "vote", kind: "normal", votes_required: "5" }, { action: "vote", kind: "normal", votes_required: 1001 }]) assert.equal((await sp(bad)).status, 400, JSON.stringify(bad));
+const lastReq = async (r) => JSON.parse(sqlite.prepare("SELECT payload FROM requests WHERE id=?").get((await r.json()).id).payload);
+assert.deepEqual(await lastReq(await sp({ action: "start", kind: "christmas", note: " Merry " })), { action: "start", kind: "christmas", note: "Merry" });
+assert.deepEqual(await lastReq(await sp({ action: "vote", kind: "snowball", votes_required: 4, when: "Sat" })), { action: "vote", kind: "snowball", votes_required: 4, when: "Sat" });
+assert.deepEqual(await lastReq(await sp({ action: "end", kind: "normal" })), { action: "end", kind: "normal" });
 console.log("web requests ok");
