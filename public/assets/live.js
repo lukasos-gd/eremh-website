@@ -13,7 +13,7 @@
       row.className = "wrap live-row";
       var dot = document.createElement("span"); dot.className = "live-dot"; dot.textContent = "Live now";
       var txt = document.createElement("span");
-      txt.textContent = (s.kind === "snowball" ? "Snowball session" : "Session") + " hosted by " + s.host_name + " \u2013 running for " + since(s.started_at);
+      txt.textContent = ({snowball: "Snowball session", christmas: "Christmas session"}[s.kind] || "Session") + " hosted by " + s.host_name + " \u2013 running for " + since(s.started_at);
       row.appendChild(dot); row.appendChild(txt);
       box.appendChild(row);
     });

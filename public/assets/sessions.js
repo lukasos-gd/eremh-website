@@ -12,7 +12,7 @@
       var row = $h("div", "log-row");
       row.appendChild($h("div", "meta", $fmt.day(s.started_at)));
       var body = $h("div");
-      body.appendChild($h("h3", "", (s.kind === "snowball" ? "Snowball session" : "Session") + " #" + s.id));
+      body.appendChild($h("h3", "", ({snowball: "Snowball session", christmas: "Christmas session"}[s.kind] || "Session") + " #" + s.id));
       body.appendChild($h("p", "reason", "Hosted by " + s.host_name));
       body.appendChild($h("div", "meta", $fmt.duration(s.ended_at - s.started_at) + " \u00b7 up to " + $fmt.num(s.max_players) + " players"));
       row.appendChild(body);

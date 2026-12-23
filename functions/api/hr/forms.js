@@ -1,0 +1,52 @@
+// GET  /api/hr/forms -> all application forms, including the role they give (HR only).
+// POST /api/hr/forms {action:"save"|"open"|"delete", ...} -> asks the bot to change a form (HR only).
+import { json, fail } from "../../../lib/http.js";
+import { requireHr } from "../../../lib/auth.js";
+import { checkPost, readJson, cleanText } from "../../../lib/guard.js";
+import { idStr } from "../../../lib/validate.js";
+import { addRequest } from "../../../lib/queue.js";
+import { parseList } from "../applications/index.js";
+
+export async function onRequestGet({ request, env }) {
+  const { response } = await requireHr(request, env);
+  if (response) return response;
+  const { results } = await env.DB.prepare("SELECT id, title, description, questions, open, builtin, accept_role_id FROM app_forms ORDER BY builtin DESC, title").all();
+  return json({ forms: results.map((f) => ({ ...f, questions: parseList(f.questions), open: f.open === 1, builtin: f.builtin === 1 })) });
+}
+
+export async function onRequestPost({ request, env }) {
+  const bad = checkPost(request);
+  if (bad) return bad;
+  const { session, response } = await requireHr(request, env);
+  if (response) return response;
+  const body = await readJson(request, 40000);
+  if (!body) return fail(400, "Invalid request.");
+  const id = typeof body.id === "string" && body.id ? body.id.slice(0, 30) : null;
+  let payload;
+  if (body.action === "open") {
+    if (!id) return fail(400, "Pick a form.");
+    payload = { action: "open", id, open: body.open === true };
+  } else if (body.action === "delete") {
+    if (!id) return fail(400, "Pick a form.");
+    payload = { action: "delete", id };
+  } else if (body.action === "save") {
+    const title = cleanText(body.title, 80);
+    if (!title) return fail(400, "Give the form a title.");
+    if (!Array.isArray(body.questions) || body.questions.length < 1 || body.questions.length > 25) return fail(400, "A form needs 1 to 25 questions.");
+    const questions = [];
+    for (const q of body.questions) {
+      const text = cleanText(q, 250);
+      if (!text) return fail(400, "Questions can't be empty.");
+      if (questions.includes(text)) return fail(400, "Every question must be different.");
+      questions.push(text);
+    }
+    const role = body.accept_role_id === "" || body.accept_role_id == null ? "" : idStr(body.accept_role_id);
+    if (role === null) return fail(400, "The role ID must be numbers only (or empty).");
+    payload = { action: "save", id, title, description: cleanText(body.description, 1000), questions, accept_role_id: role, open: body.open === true };
+  } else {
+    return fail(400, "Unknown action.");
+  }
+  const rid = await addRequest(env, session, "app_form", payload);
+  if (!rid) return fail(429, "You already have requests waiting. Give them a moment.");
+  return json({ id: rid });
+}

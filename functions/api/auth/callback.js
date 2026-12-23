@@ -2,7 +2,7 @@
 import { redirect, cookies, setCookie } from "../../../lib/http.js";
 import { safeEqual } from "../../../lib/crypto.js";
 import { createSessionCookie, isSecure } from "../../../lib/session.js";
-import { hasStaffRole } from "../../../lib/auth.js";
+import { hasStaffRole, hasHrRole } from "../../../lib/auth.js";
 
 const DISCORD = "https://discord.com/api/v10";
 
@@ -48,6 +48,7 @@ export async function onRequestGet({ request, env }) {
       name: String(member.nick || user.global_name || user.username || "Member").slice(0, 60),
       avatar: user.avatar || null,
       staff: hasStaffRole(member.roles, env),
+      hr: hasHrRole(member.roles, env),
     });
     return redirect("/dashboard.html", [["set-cookie", cookie], ["set-cookie", dropState]]);
   } catch {

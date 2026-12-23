@@ -98,7 +98,7 @@
       res.data.recent.forEach(function (s) {
         var d = $h("div", "sess");
         var left = $h("div");
-        left.appendChild($h("div", "when", $fmt.date(s.started_at) + " · " + (s.kind === "snowball" ? "Snowball" : "Session") + " #" + s.id));
+        left.appendChild($h("div", "when", $fmt.date(s.started_at) + " · " + ({snowball: "Snowball", christmas: "Christmas"}[s.kind] || "Session") + " #" + s.id));
         left.appendChild($h("div", "who", s.host_name + " · " + $fmt.duration(s.ended_at - s.started_at)));
         d.appendChild(left);
         var track = $h("div", "track"), fill = $h("div", "fill");

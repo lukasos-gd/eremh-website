@@ -17,9 +17,9 @@ r = await go("/api/leaderboard"); assert.equal(r.status, 401);
 r = await go("/dashboard.html"); assert.equal(await r.text(), "static"); assert.deepEqual(assets, ["/dashboard.html"]);
 r = await worker.fetch(new Request("https://x.dev/api/moderations", { headers: {} }), { ...env, DB: { prepare() { throw new Error("db down"); } } });
 assert.equal(r.status, 401);                                                     // auth is checked before the database is touched
-for (const [path, status] of [["/api/tickets/forms", 200], ["/api/tickets", 401], ["/api/roblox?name=abc", 401], ["/api/request?id=x", 401], ["/api/bot/pending", 401]]) {
+for (const [path, status] of [["/api/tickets/forms", 200], ["/api/tickets", 401], ["/api/roblox?name=abc", 401], ["/api/request?id=x", 401], ["/api/applications", 401], ["/api/hr/applications", 401], ["/api/hr/forms", 401], ["/api/bot/pending", 401]]) {
   r = await go(path); assert.equal(r.status, status, path);
 }
-for (const path of ["/api/moderate", "/api/tickets/open", "/api/tickets/close"]) { r = await go(path); assert.equal(r.status, 405, path); }   // POST only
+for (const path of ["/api/hr/decide", "/api/hr/add", "/api/applications/apply", "/api/moderate", "/api/tickets/open", "/api/tickets/close"]) { r = await go(path); assert.equal(r.status, 405, path); }   // POST only
 r = await go("/api/bot/result", { method: "POST", body: "{}" }); assert.equal(r.status, 401);
 console.log("worker entry ok");

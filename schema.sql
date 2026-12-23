@@ -9,3 +9,6 @@ CREATE TABLE IF NOT EXISTS live (kind TEXT PRIMARY KEY, host_name TEXT NOT NULL,
 CREATE TABLE IF NOT EXISTS requests (id TEXT PRIMARY KEY, kind TEXT NOT NULL, user_id TEXT NOT NULL, user_name TEXT NOT NULL, payload TEXT NOT NULL, status TEXT NOT NULL, result TEXT, data TEXT, created_at INTEGER NOT NULL, sent_at INTEGER, done_at INTEGER);
 CREATE INDEX IF NOT EXISTS idx_requests_status ON requests (status, created_at);
 CREATE TABLE IF NOT EXISTS tickets (channel_id TEXT PRIMARY KEY, user_id TEXT NOT NULL, user_name TEXT NOT NULL, category TEXT NOT NULL, claimed_by TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS app_forms (id TEXT PRIMARY KEY, title TEXT NOT NULL, description TEXT NOT NULL, questions TEXT NOT NULL, open INTEGER NOT NULL, builtin INTEGER NOT NULL, accept_role_id TEXT, updated_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS applications (id INTEGER PRIMARY KEY, form_id TEXT NOT NULL, form_title TEXT NOT NULL, user_id TEXT NOT NULL, user_name TEXT NOT NULL, answers TEXT NOT NULL, status TEXT NOT NULL, source TEXT NOT NULL, submitted_at INTEGER NOT NULL, decided_at INTEGER, decided_by TEXT, reason TEXT);
+CREATE INDEX IF NOT EXISTS idx_applications_user ON applications(user_id);

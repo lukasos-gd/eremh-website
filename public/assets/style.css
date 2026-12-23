@@ -241,3 +241,16 @@ a{color:var(--blue)}
 .tab:hover{background:var(--pale)}
 .lb-row.me{background:var(--yellow)}
 @media(max-width:1180px) and (min-width:881px){nav.main a{padding-left:9px;padding-right:9px;letter-spacing:.04em}.brand span{display:none}}
+
+/* ---- applications ---- */
+.pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.formcard{border:var(--rule);padding:16px 18px;margin-bottom:18px}
+.formcard h2{margin:0 0 6px}
+.qa{margin:0 0 16px}.qa b{display:block;margin-bottom:4px}.qa div{white-space:pre-wrap;overflow-wrap:anywhere}
+.stamp.ok{background:var(--yellow);border-color:var(--ink);color:var(--ink)}
+.field small.over{color:var(--yellow);font-weight:800}
+.app-row{display:grid;grid-template-columns:1fr auto;gap:8px 18px;padding:14px 0;border-bottom:var(--rule);align-items:center}
+.app-row:first-child{border-top:var(--rule)}
+.app-row .meta{font-family:var(--mono);font-size:.78rem}
+.app-row .panel{grid-column:1/-1}
+@media(max-width:700px){.app-row{grid-template-columns:1fr}}

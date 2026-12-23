@@ -61,6 +61,10 @@ The site can ask the bot to do things: log a moderation (staff), open a ticket (
 - The bot decides who may do what: only the `/moderate` roles can log moderations, only the ticket support roles can close tickets.
 - The ticket questions live in `lib/forms.js`. If you change `TICKET_FORMS` in the bot, change them there too.
 
+## Applications and the HR area
+
+`apply.html` lets logged-in members apply (moderator application + any form HR made). `hr.html` is for people with the HR role: review/accept/deny, add an application for someone, make/open/close/delete forms. HR is the role `1551281688376643605` by default; to change it, add a Worker variable `HR_ROLE_IDS` (role IDs separated by commas). The bot does the real work (the website only asks), and re-checks the HR role. People who just got the role must log out and in again.
+
 ## Who counts as staff
 Anyone with a role listed in `STAFF_ROLE_IDS`. It's checked when someone logs in (their login lasts 6 hours), and the API checks it again on every staff request.
 Change the list in Cloudflare and redeploy; people get the new access the next time they log in.

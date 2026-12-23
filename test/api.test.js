@@ -23,6 +23,13 @@ import { onRequestGet as botPending } from "../functions/api/bot/pending.js";
 import { onRequestPost as botResult } from "../functions/api/bot/result.js";
 import { onRequestGet as liveApi } from "../functions/api/live.js";
 import { onRequestGet as sessionsApi } from "../functions/api/sessions.js";
+import { onRequestGet as appsApi } from "../functions/api/applications/index.js";
+import { onRequestPost as appApplyApi } from "../functions/api/applications/apply.js";
+import { onRequestGet as hrAppsApi } from "../functions/api/hr/applications.js";
+import { onRequestPost as hrDecideApi } from "../functions/api/hr/decide.js";
+import { onRequestPost as hrAddApi } from "../functions/api/hr/add.js";
+import { onRequestGet as hrFormsGet, onRequestPost as hrFormsPost } from "../functions/api/hr/forms.js";
+import { hasHrRole } from "../lib/auth.js";
 import { createSessionCookie, readSession, SESSION_COOKIE } from "../lib/session.js";
 
 // ---- D1 stand-in ----
@@ -42,8 +49,8 @@ const env = { DB, DISCORD_CLIENT_ID: "111", DISCORD_CLIENT_SECRET: "shh", DISCOR
 const call = (fn, path, { method = "GET", headers = {}, body, e = env } = {}) =>
   fn({ request: new Request("https://eremh.pages.dev" + path, { method, headers, body }), env: e });
 const cookieOf = (res, name) => (res.headers.getSetCookie().find((c) => c.startsWith(name + "=")) || "").split(";")[0];
-const asUser = async (uid, name, staff) => {
-  const c = await createSessionCookie(new Request("https://x.dev/"), env, { uid, name, avatar: null, staff });
+const asUser = async (uid, name, staff, hr = false) => {
+  const c = await createSessionCookie(new Request("https://x.dev/"), env, { uid, name, avatar: null, staff, hr });
   return { cookie: c.split(";")[0] };
 };
 const ingestBody = (o) => JSON.stringify(o);
@@ -54,7 +61,7 @@ let r = await call(ingest, "/api/ingest", { method: "POST", body: "{}" });      
 r = await call(ingest, "/api/ingest", { method: "POST", headers: { authorization: "Bearer nope" }, body: "{}" }); assert.equal(r.status, 401);
 r = await call(ingest, "/api/ingest", { method: "POST", headers: auth, body: "{oops" });                      assert.equal(r.status, 400);
 r = await call(ingest, "/api/ingest", { method: "POST", headers: auth, body: "{}", e: { ...env, INGEST_SECRET: "" } }); assert.equal(r.status, 500);
-r = await call(ingest, "/api/ingest", { method: "POST", headers: auth, body: "x".repeat(300000) });          assert.equal(r.status, 413);
+r = await call(ingest, "/api/ingest", { method: "POST", headers: auth, body: "x".repeat(700000) });          assert.equal(r.status, 413);
 
 const T = 1_800_000_000;
 const mods = [
@@ -89,7 +96,7 @@ console.log("ingest ok");
 // ---- session cookie ----
 const staff = await asUser("20", "Staffer", true), plain = await asUser("21", "Plain", false);
 let s = await readSession(new Request("https://x.dev/", { headers: { cookie: staff.cookie } }), env);
-assert.deepEqual(s, { uid: "20", name: "Staffer", avatar: null, staff: true });
+assert.deepEqual(s, { uid: "20", name: "Staffer", avatar: null, staff: true, hr: false });
 const tampered = staff.cookie.replace(/\.[^.]+$/, ".AAAA");
 assert.equal(await readSession(new Request("https://x.dev/", { headers: { cookie: tampered } }), env), null);
 const forged = `${SESSION_COOKIE}=${btoa(JSON.stringify({ uid: "1", staff: true, exp: 9e9 })).replace(/=/g, "")}.${staff.cookie.split(".").pop()}`;
@@ -135,7 +142,7 @@ discord = { roles: ["1", "501"], nick: "Nick" };
 r = await cb(`code=c&state=${state}`, `eremh_state=${state}`);
 assert.equal(r.status, 302); assert.equal(r.headers.get("location"), "/dashboard.html");
 s = await readSession(new Request("https://x.dev/", { headers: { cookie: cookieOf(r, SESSION_COOKIE) } }), env);
-assert.deepEqual(s, { uid: "123456789012345678", name: "Nick", avatar: "abc", staff: true });
+assert.deepEqual(s, { uid: "123456789012345678", name: "Nick", avatar: "abc", staff: true, hr: false });
 assert.match(r.headers.getSetCookie().join("|"), /eremh_state=;.*Max-Age=0/);
 discord = { roles: ["1", "2"] };
 r = await cb(`code=c&state=${state}`, `eremh_state=${state}`);
@@ -322,4 +329,84 @@ assert.equal((await call(robloxApi, "/api/roblox?name=" + encodeURIComponent("ht
 globalThis.fetch = async () => { throw new Error("down"); };
 assert.equal((await call(robloxApi, "/api/roblox?name=swiftalt2", { headers: { cookie: staffU.cookie } })).status, 502);
 globalThis.fetch = fetchBefore;
+
+// ---- applications ----
+assert.equal(hasHrRole(["1551281688376643605"], {}), true);                                                              // default HR role = the bot's MANAGEMENT_ROLE_ID
+assert.equal(hasHrRole(["500"], {}), false); assert.equal(hasHrRole(["77"], { HR_ROLE_IDS: "76, 77" }), true); assert.equal(hasHrRole([], {}), false);
+const hrU = await asUser("7000", "Hanna HR", false, true);
+const applicantU = await asUser("7001", "Applicant", false);
+assert.equal((await call(appsApi, "/api/applications")).status, 401);
+assert.equal((await call(hrAppsApi, "/api/hr/applications", { headers: { cookie: staffU.cookie } })).status, 403);      // staff is not HR
+assert.equal((await call(hrFormsGet, "/api/hr/forms", { headers: { cookie: memberU.cookie } })).status, 403);
+assert.equal((await post(hrDecideApi, "/api/hr/decide", staffU, { id: 1, status: "accepted", reason: "x" })).status, 403);
+assert.equal((await post(hrAddApi, "/api/hr/add", memberU, {})).status, 403);
+assert.equal((await post(hrFormsPost, "/api/hr/forms", staffU, { action: "delete", id: "f1" })).status, 403);
+assert.equal((await readSession(new Request("https://x.dev/", { headers: { cookie: hrU.cookie } }), env)).hr, true);
+assert.equal((await readSession(new Request("https://x.dev/", { headers: { cookie: staffU.cookie } }), env)).hr, false);
+
+const A = (id, o = {}) => ({ id, form_id: "moderator", form_title: "In-game Moderator", user_id: "7001", user_name: "Applicant", source: "web",
+  answers: [{ q: "Roblox name?", a: "abc" }, { q: "Why?", a: "because <b>x</b>" }], status: "pending", submitted_at: nowS - 100, ...o });
+const forms = [{ id: "moderator", title: "In-game Moderator", description: "Be 13+", builtin: true, questions: ["Roblox name?", "Why?"], open: true, accept_role_id: "555" },
+  { id: "f1", title: "Designer", description: "", builtin: false, questions: ["Portfolio?"], open: false, accept_role_id: null }];
+r = await call(ingest, "/api/ingest", { method: "POST", headers: auth, body: ingestBody({ app_forms: forms }) }); assert.equal(r.status, 200);
+r = await call(ingest, "/api/ingest", { method: "POST", headers: auth, body: ingestBody({ applications: [A(1), A(2, { user_id: "9", user_name: "Other", status: "denied", decided_at: nowS, decided_by: "Hanna", reason: "no" }), A(0), A(3, { status: "weird" })] }) });
+j = await r.json(); assert.equal(j.applications, 2); assert.equal(j.skipped, 2);
+await call(ingest, "/api/ingest", { method: "POST", headers: auth, body: ingestBody({ application_ids: [1, 2] }) });
+assert.equal(sqlite.prepare("SELECT COUNT(*) c FROM applications").get().c, 2);
+
+j = await (await call(appsApi, "/api/applications", { headers: { cookie: applicantU.cookie } })).json();
+assert.equal(j.forms.length, 2); assert.equal(j.forms[0].id, "moderator"); assert.equal(j.forms[1].open, false); assert.equal(j.forms[0].accept_role_id, undefined);   // the role stays HR-only
+assert.deepEqual(j.mine.map((a) => a.id), [1]); assert.equal(j.mine[0].answers, undefined);                           // you only see your own, without the long answers
+
+const apply = (b, who = applicantU) => post(appApplyApi, "/api/applications/apply", who, b);
+assert.equal((await apply({ form_id: "moderator", answers: ["a", "b"] }, null)).status, 401);
+assert.equal((await apply({ form_id: "nope", answers: ["a", "b"] })).status, 404);
+assert.equal((await apply({ form_id: "f1", answers: ["a"] })).status, 409);                                              // closed
+assert.equal((await apply({ form_id: "moderator", answers: ["a"] })).status, 400);                                       // wrong number of answers
+assert.equal((await apply({ form_id: "moderator", answers: ["a", "  "] })).status, 400);
+assert.equal((await apply({ form_id: "moderator", answers: ["a", "x".repeat(1001)] })).status, 400);
+assert.equal((await apply({ form_id: "moderator", answers: ["a", { x: 1 }] })).status, 400);
+r = await apply({ form_id: "moderator", answers: ["a", "y".repeat(1000) + "\u0000"] }); assert.equal(r.status, 200);
+const aReq = sqlite.prepare("SELECT kind, payload FROM requests WHERE id=?").get((await r.json()).id);
+assert.equal(aReq.kind, "app_submit"); assert.equal(JSON.parse(aReq.payload).answers[1].length, 1000);
+
+j = await (await call(hrAppsApi, "/api/hr/applications", { headers: { cookie: hrU.cookie } })).json();
+assert.deepEqual(j.applications.map((a) => a.id), [1, 2]); assert.equal(j.applications[0].answers, undefined);          // pending first, no answers in the list
+j = await (await call(hrAppsApi, "/api/hr/applications?id=1", { headers: { cookie: hrU.cookie } })).json();
+assert.equal(j.application.answers[1].a, "because <b>x</b>");
+assert.equal((await call(hrAppsApi, "/api/hr/applications?id=abc", { headers: { cookie: hrU.cookie } })).status, 400);
+assert.equal((await call(hrAppsApi, "/api/hr/applications?id=99", { headers: { cookie: hrU.cookie } })).status, 404);
+
+const decide = (b) => post(hrDecideApi, "/api/hr/decide", hrU, b);
+assert.equal((await decide({ id: 1, status: "maybe", reason: "x" })).status, 400);
+assert.equal((await decide({ id: 1, status: "accepted", reason: "  " })).status, 400);
+assert.equal((await decide({ id: "1", status: "accepted", reason: "ok" })).status, 400);
+assert.equal((await decide({ id: 99, status: "accepted", reason: "ok" })).status, 404);
+assert.equal((await decide({ id: 2, status: "accepted", reason: "ok" })).status, 409);                                   // already decided
+r = await decide({ id: 1, status: "denied", reason: "Not enough detail" }); assert.equal(r.status, 200);
+assert.deepEqual(JSON.parse(sqlite.prepare("SELECT payload FROM requests WHERE id=?").get((await r.json()).id).payload), { id: 1, status: "denied", reason: "Not enough detail" });
+
+const add = (b) => post(hrAddApi, "/api/hr/add", hrU, b);
+assert.equal((await add({ form_id: "moderator", user_id: "abc", answers: ["a", "b"] })).status, 400);
+assert.equal((await add({ form_id: "nope", user_id: "7002", answers: ["a", "b"] })).status, 404);
+assert.equal((await add({ form_id: "moderator", user_id: "7002", answers: ["a"] })).status, 400);
+assert.equal((await add({ form_id: "moderator", user_id: "7002", answers: ["", ""] })).status, 400);
+r = await add({ form_id: "moderator", user_id: "7002", answers: ["a", ""] }); assert.equal(r.status, 200);
+assert.equal(JSON.parse(sqlite.prepare("SELECT payload FROM requests WHERE id=?").get((await r.json()).id).payload).user_id, "7002");
+
+const formPost = (b) => post(hrFormsPost, "/api/hr/forms", hrU, b);
+j = await (await call(hrFormsGet, "/api/hr/forms", { headers: { cookie: hrU.cookie } })).json();
+assert.equal(j.forms[0].accept_role_id, "555"); assert.equal(j.forms[1].open, false);
+assert.equal((await formPost({ action: "explode" })).status, 400);
+assert.equal((await formPost({ action: "save", title: "", questions: ["a"] })).status, 400);
+assert.equal((await formPost({ action: "save", title: "T", questions: [] })).status, 400);
+assert.equal((await formPost({ action: "save", title: "T", questions: Array(26).fill(0).map((_, i) => "q" + i) })).status, 400);
+assert.equal((await formPost({ action: "save", title: "T", questions: ["a", "a"] })).status, 400);                      // duplicates
+assert.equal((await formPost({ action: "save", title: "T", questions: ["a"], accept_role_id: "12ab" })).status, 400);
+assert.equal((await formPost({ action: "open" })).status, 400);
+assert.equal((await formPost({ action: "delete" })).status, 400);
+r = await formPost({ action: "save", title: " Event team ", description: "d", questions: ["  Why? ", "How?"], accept_role_id: "123", open: true }); assert.equal(r.status, 200);
+assert.deepEqual(JSON.parse(sqlite.prepare("SELECT payload FROM requests WHERE id=?").get((await r.json()).id).payload),
+  { action: "save", id: null, title: "Event team", description: "d", questions: ["Why?", "How?"], accept_role_id: "123", open: true });
+console.log("applications ok");
 console.log("web requests ok");

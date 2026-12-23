@@ -25,6 +25,7 @@ export async function onRequestGet({ request, env }) {
     loggedIn: true,
     user: { id: s.uid, name: s.name, avatar: avatarUrl(s.uid, s.avatar) },
     staff: s.staff,
+    hr: s.hr,
     balance,
   });
 }

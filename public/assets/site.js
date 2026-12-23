@@ -13,10 +13,13 @@
   // staff get an extra menu link (the server re-checks it on every request - this only hides the link)
   if (/^https?:$/.test(location.protocol) && nav && window.fetch) {
     fetch("/api/me", { credentials: "same-origin" }).then(function (r) { return r.json(); }).then(function (me) {
-      if (!me.loggedIn || !me.staff) return;
-      var a = document.createElement("a"); a.href = "staff.html"; a.textContent = "Staff";
-      if (location.pathname.slice(-10) === "staff.html") a.setAttribute("aria-current", "page");
-      nav.appendChild(a);
+      if (!me.loggedIn) return;
+      [[me.staff, "staff.html", "Staff"], [me.hr, "hr.html", "HR"]].forEach(function (x) {
+        if (!x[0]) return;
+        var a = document.createElement("a"); a.href = x[1]; a.textContent = x[2];
+        if (location.pathname.slice(-x[1].length) === x[1]) a.setAttribute("aria-current", "page");
+        nav.appendChild(a);
+      });
     }).catch(function () {});
   }
   var y = document.getElementById("year"); if (y) y.textContent = new Date().getFullYear();

@@ -14,6 +14,12 @@ import * as ticketsList from "../functions/api/tickets/index.js";
 import * as ticketsForms from "../functions/api/tickets/forms.js";
 import * as ticketsOpen from "../functions/api/tickets/open.js";
 import * as ticketsClose from "../functions/api/tickets/close.js";
+import * as appsIndex from "../functions/api/applications/index.js";
+import * as appsApply from "../functions/api/applications/apply.js";
+import * as hrApplications from "../functions/api/hr/applications.js";
+import * as hrDecide from "../functions/api/hr/decide.js";
+import * as hrAdd from "../functions/api/hr/add.js";
+import * as hrForms from "../functions/api/hr/forms.js";
 import * as botPending from "../functions/api/bot/pending.js";
 import * as botResult from "../functions/api/bot/result.js";
 import * as ingest from "../functions/api/ingest.js";
@@ -35,6 +41,12 @@ const ROUTES = {
   "/api/tickets/forms": ticketsForms,
   "/api/tickets/open": ticketsOpen,
   "/api/tickets/close": ticketsClose,
+  "/api/applications": appsIndex,
+  "/api/applications/apply": appsApply,
+  "/api/hr/applications": hrApplications,
+  "/api/hr/decide": hrDecide,
+  "/api/hr/add": hrAdd,
+  "/api/hr/forms": hrForms,
   "/api/bot/pending": botPending,
   "/api/bot/result": botResult,
   "/api/ingest": ingest,

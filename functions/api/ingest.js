@@ -5,7 +5,7 @@ import { safeEqual } from "../../lib/crypto.js";
 import { str, idStr, int } from "../../lib/validate.js";
 
 const MAX_ITEMS = 40;      // per list, and the bot sends small chunks anyway (stays inside D1's per-request query limits)
-const MAX_BODY = 200_000;
+const MAX_BODY = 600_000;
 
 export async function onRequestPost({ request, env }) {
   if (!env.INGEST_SECRET) return fail(500, "Ingest isn't set up (missing INGEST_SECRET).");
@@ -45,7 +45,7 @@ export async function onRequestPost({ request, env }) {
        VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
        ON CONFLICT(id) DO UPDATE SET kind=excluded.kind, host_name=excluded.host_name, started_at=excluded.started_at, ended_at=excluded.ended_at,
          max_players=excluded.max_players, moderators=excluded.moderators, warns=excluded.warns, kicks=excluded.kicks, bans=excluded.bans, notes=excluded.notes`
-    ).bind(id, s.kind === "snowball" ? "snowball" : "normal", host, str(s.host_name, 60) || "Unknown", started, ended,
+    ).bind(id, ["snowball","christmas"].includes(s.kind) ? s.kind : "normal", host, str(s.host_name, 60) || "Unknown", started, ended,
            int(s.max_players, 0, 100000) ?? 0, int(s.moderators, 0, 100000) ?? 0, int(s.warns, 0, 1e6) ?? 0,
            int(s.kicks, 0, 1e6) ?? 0, int(s.bans, 0, 1e6) ?? 0, s.notes ? str(s.notes, 1000) : null));
     counts.sessions++;
@@ -58,7 +58,7 @@ export async function onRequestPost({ request, env }) {
       const started = int(l.started_at, 0);
       if (!started) { counts.skipped++; continue; }
       stmts.push(db.prepare("INSERT OR REPLACE INTO live (kind, host_name, started_at, updated_at) VALUES (?,?,?,?)")
-        .bind(l.kind === "snowball" ? "snowball" : "normal", str(l.host_name, 60) || "Unknown", started, nowSec));
+        .bind(["snowball","christmas"].includes(l.kind) ? l.kind : "normal", str(l.host_name, 60) || "Unknown", started, nowSec));
     }
   }
 
@@ -71,6 +71,36 @@ export async function onRequestPost({ request, env }) {
       stmts.push(db.prepare("INSERT OR REPLACE INTO tickets (channel_id, user_id, user_name, category, claimed_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?)")
         .bind(ch, uid, str(t.user_name, 60) || "Unknown", str(t.category, 30), t.claimed_by ? str(t.claimed_by, 60) : null, created, nowSec));
     }
+  }
+
+  // "app_forms" is the full list of application forms (an empty list clears it)
+  if (Array.isArray(body.app_forms)) {
+    stmts.push(db.prepare("DELETE FROM app_forms"));
+    for (const f of body.app_forms.slice(0, 40)) {
+      const id = str(f.id, 30), title = str(f.title, 80);
+      const questions = Array.isArray(f.questions) ? f.questions.slice(0, 25).map((q) => str(q, 300)) : [];
+      if (!id || !title || !questions.length) { counts.skipped++; continue; }
+      stmts.push(db.prepare("INSERT OR REPLACE INTO app_forms (id, title, description, questions, open, builtin, accept_role_id, updated_at) VALUES (?,?,?,?,?,?,?,?)")
+        .bind(id, title, str(f.description, 2500), JSON.stringify(questions), f.open === true ? 1 : 0, f.builtin === true ? 1 : 0, idStr(f.accept_role_id), nowSec));
+    }
+  }
+
+  // applications are upserts (the bot sends a few at a time because answers are long); "application_ids" lists the ones that still exist
+  for (const a of list(body.applications).slice(0, 6)) {
+    const id = Number.isInteger(a.id) && a.id >= 1 ? a.id : null, uid = idStr(a.user_id), submitted = int(a.submitted_at, 0);
+    if (!id || !uid || !submitted || !str(a.form_id, 30) || !["pending", "accepted", "denied"].includes(a.status) || !Array.isArray(a.answers)) { counts.skipped++; continue; }
+    const answers = a.answers.slice(0, 40).map((x) => ({ q: str(x && x.q, 300), a: str(x && x.a, 1100) }));
+    stmts.push(db.prepare(
+      `INSERT OR REPLACE INTO applications (id, form_id, form_title, user_id, user_name, answers, status, source, submitted_at, decided_at, decided_by, reason)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`
+    ).bind(id, str(a.form_id, 30), str(a.form_title, 80), uid, str(a.user_name, 60) || "Unknown", JSON.stringify(answers), a.status,
+           ["web", "manual"].includes(a.source) ? a.source : "discord", submitted, a.decided_at ? int(a.decided_at, 0) || null : null,
+           a.decided_by ? str(a.decided_by, 60) : null, a.reason ? str(a.reason, 1000) : null));
+    counts.applications = (counts.applications || 0) + 1;
+  }
+  if (Array.isArray(body.application_ids)) {
+    const ids = body.application_ids.slice(0, 500).map((n) => int(n, 1)).filter((n) => n);
+    stmts.push(db.prepare(ids.length ? `DELETE FROM applications WHERE id NOT IN (${ids.join(",")})` : "DELETE FROM applications"));
   }
 
   const now = nowSec;
