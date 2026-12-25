@@ -22,4 +22,17 @@ for (const [path, status] of [["/api/tickets/forms", 200], ["/api/tickets", 401]
 }
 for (const path of ["/api/hr/decide", "/api/hr/add", "/api/applications/apply", "/api/moderate", "/api/tickets/open", "/api/tickets/close"]) { r = await go(path); assert.equal(r.status, 405, path); }   // POST only
 r = await go("/api/bot/result", { method: "POST", body: "{}" }); assert.equal(r.status, 401);
+// error pages: browsers get the styled page with the real status, fetch() calls keep JSON
+const pages = { ASSETS: { fetch: async (req) => {
+  const p = new URL(req.url).pathname;
+  if (["/401", "/404", "/500", "/error"].includes(p)) return new Response("page " + p, { headers: { "content-type": "text/html" } });
+  if (p === "/boom") throw new Error("assets down");
+  return new Response(null, { status: 404 });
+} }, SESSION_SECRET: env.SESSION_SECRET };
+const see = (path, accept = "text/html") => worker.fetch(new Request("https://x.dev" + path, { headers: { accept } }), pages);
+for (const [path, status, body] of [["/no/such/page", 404, "page /404"], ["/api/nothing", 404, "page /404"], ["/api/me/x", 404, "page /404"], ["/api/leaderboard", 401, "page /401"], ["/api/hr/decide", 405, "page /error"], ["/boom", 500, "page /500"]]) {
+  r = await see(path); assert.equal(r.status, status, path); assert.equal(await r.text(), body, path);
+}
+r = await see("/api/leaderboard", "*/*"); assert.equal(r.status, 401); assert.ok((await r.json()).error);
+r = await see("/missing.png", "image/*"); assert.equal(r.status, 404); assert.equal(await r.text(), "");
 console.log("worker entry ok");

@@ -63,22 +63,54 @@ const jsonError = (status, message) =>
     headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
   });
 
+// A person opening a page gets a styled error page; the site's own fetch() calls keep getting JSON.
+const ERROR_PAGES = [401, 403, 404, 500];
+const wantsPage = (request) =>
+  (request.method === "GET" || request.method === "HEAD") && (request.headers.get("accept") || "").includes("text/html");
+
+async function errorPage(request, env, response) {
+  const name = ERROR_PAGES.includes(response.status) ? response.status : "error";
+  try {
+    // asked for without .html: the assets binding redirects /404.html to /404
+    const page = await env.ASSETS.fetch(new Request(new URL("/" + name, request.url)));
+    if (!page.ok) return response;
+    const headers = new Headers(page.headers);
+    headers.set("cache-control", "no-store");
+    headers.delete("etag");
+    return new Response(request.method === "HEAD" ? null : page.body, { status: response.status, headers });
+  } catch (e) {
+    console.error("Error page failed", e);
+    return response;
+  }
+}
+
+async function handle(request, env) {
+  const url = new URL(request.url);
+  const route = ROUTES[url.pathname];
+  if (!route) {
+    if (url.pathname.startsWith("/api/")) return jsonError(404, "Not found.");
+    return env.ASSETS.fetch(request);
+  }
+  const method = request.method === "HEAD" ? "Get" : request.method[0] + request.method.slice(1).toLowerCase();
+  const handler = route["onRequest" + method] || route.onRequest;
+  if (!handler) return jsonError(405, "Method not allowed.");
+  try {
+    return await handler({ request, env });
+  } catch (e) {
+    console.error("API error on", url.pathname, e);
+    return jsonError(500, "Something went wrong on the server.");
+  }
+}
+
 export default {
   async fetch(request, env) {
-    const url = new URL(request.url);
-    const route = ROUTES[url.pathname];
-    if (!route) {
-      if (url.pathname.startsWith("/api/")) return jsonError(404, "Not found.");
-      return env.ASSETS.fetch(request);
-    }
-    const method = request.method === "HEAD" ? "Get" : request.method[0] + request.method.slice(1).toLowerCase();
-    const handler = route["onRequest" + method] || route.onRequest;
-    if (!handler) return jsonError(405, "Method not allowed.");
+    let response;
     try {
-      return await handler({ request, env });
+      response = await handle(request, env);
     } catch (e) {
-      console.error("API error on", url.pathname, e);
-      return jsonError(500, "Something went wrong on the server.");
+      console.error("Error on", request.url, e);
+      response = jsonError(500, "Something went wrong on the server.");
     }
+    return response.status >= 400 && wantsPage(request) ? errorPage(request, env, response) : response;
   },
 };
