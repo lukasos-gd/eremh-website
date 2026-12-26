@@ -143,7 +143,7 @@
       out.textContent = "";
       var label = k === "warning" ? "Warning " + (p.warnings + 1) : k === "kick" ? "Kick" : "Ban";
       var box = $h("div", "preview");
-      var img = $h("img"); img.alt = ""; if (p.avatar || p.headshot) img.src = p.avatar || p.headshot; box.appendChild(img);
+      var img = $h("img"); img.alt = "Avatar of " + p.name; if (p.avatar || p.headshot) img.src = p.avatar || p.headshot; box.appendChild(img);
       var d = $h("div"); d.appendChild($h("h3", "", p.name));
       var dl = $h("dl");
       [["Username", p.name], ["User ID", p.id], ["Display name", p.display_name], ["Account created", p.created ? $fmt.day(p.created) : "Unknown"], ["Punishment", label], ["Reason", why]].forEach(function (x) {

@@ -25,6 +25,7 @@ window.$loginBox = function (text) {
   box.appendChild($h("p", "", text));
   var a = $h("a", "btn primary", "Log in with Discord"); a.href = "/api/auth/login";
   box.appendChild(a);
+  box.appendChild($legalNote("Logging in shares your name, avatar and server roles with us."));
   return box;
 };
 
@@ -51,3 +52,14 @@ window.$follow = function (id, done) {
 window.$field = function (labelText, control) {
   var wrap = $h("label", "field"); wrap.appendChild($h("span", "", labelText)); wrap.appendChild(control); return wrap;
 };
+
+// The small "what happens to this" line shown next to forms and the login button.
+function $legalNote(text) {
+  var n = document.createElement("p"); n.className = "legal-note"; n.appendChild(document.createTextNode(text + " See our "));
+  [["/privacy.html", "Privacy & cookies"], ["/terms.html", "Terms"]].forEach(function (x, i) {
+    if (i) n.appendChild(document.createTextNode(" and "));
+    var a = document.createElement("a"); a.href = x[0]; a.textContent = x[1]; n.appendChild(a);
+  });
+  n.appendChild(document.createTextNode("."));
+  return n;
+}

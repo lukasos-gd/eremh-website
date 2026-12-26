@@ -55,7 +55,8 @@
     });
     var send = $h("button", "btn primary small", "Submit application"), cancel = $h("button", "btn small", "Cancel");
     send.type = cancel.type = "button";
-    var row = $h("div", "btnrow"); row.appendChild(send); row.appendChild(cancel); panel.appendChild(row);
+    var row = $h("div", "btnrow"); row.appendChild(send); row.appendChild(cancel); panel.appendChild($legalNote("Your answers are saved and read by EREMH Management."));
+    panel.appendChild(row);
     var wrapEl = $h("div"); wrapEl.appendChild(panel); wrapEl.appendChild(out);
     function say(text, good) { out.textContent = ""; out.appendChild($h("div", "note" + (good ? " good" : ""), text)); }
     cancel.addEventListener("click", function () { wrapEl.remove(); openBtn.hidden = false; });

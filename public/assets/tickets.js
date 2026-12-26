@@ -10,7 +10,8 @@
     var panel = $h("div", "panel"), fields = $h("div"), out = $h("div");
     panel.appendChild($field("Category", select)); panel.appendChild(fields);
     var send = $h("button", "btn primary small", "Open ticket"); send.type = "button";
-    var row = $h("div", "btnrow"); row.appendChild(send); panel.appendChild(row);
+    var row = $h("div", "btnrow"); row.appendChild(send); panel.appendChild($legalNote("Staff can read what you write. Never include passwords or private details."));
+    panel.appendChild(row);
     var inputs = [];
     function draw() {
       fields.textContent = ""; inputs = [];
