@@ -270,3 +270,16 @@ a{color:var(--blue)}
 :root{color-scheme:light}
 body{overflow-wrap:anywhere}
 .tk-row>*,.log-row>*,.rule>*{min-width:0}
+
+/* menu and buttons: never split their words. site.js adds .nobrand / .compact when the links don't fit */
+header.site,footer.site,.btn,button,.stamp{overflow-wrap:normal}
+header.site .brand,header.site nav.main a{white-space:nowrap}
+header.nobrand .brand span,header.compact .brand span{display:none}
+header.compact .menu-btn{display:block}
+header.compact nav.main{display:none;position:absolute;top:58px;left:0;right:0;flex-direction:column;background:var(--eu);padding:8px 20px 16px;border-top:1px solid rgba(255,255,255,.2)}
+header.compact nav.main.open{display:flex}
+header.compact nav.main a{padding:13px 4px;border-bottom:1px solid rgba(255,255,255,.15)}
+/* room for all 11 staff links on a PC screen */
+header.site .wrap{max-width:1320px}
+header.site nav.main a{padding-left:9px;padding-right:9px;letter-spacing:.04em}
+header.site.compact nav.main a{padding-left:4px;padding-right:4px}

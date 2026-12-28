@@ -20,6 +20,19 @@
       nav.classList.remove("open"); btn.setAttribute("aria-expanded", "false"); btn.focus();
     }
   });
+  // staff see more links: drop the long name first, then use the Menu button, instead of squashing words
+  var bar = head && head.querySelector(".bar");
+  function fit() {
+    head.classList.remove("nobrand", "compact");
+    if (bar.scrollWidth > bar.clientWidth + 1) head.classList.add("nobrand");
+    if (bar.scrollWidth > bar.clientWidth + 1) head.classList.add("compact");
+  }
+  if (bar && nav) {
+    fit();
+    window.addEventListener("resize", fit);
+    new MutationObserver(fit).observe(nav, { childList: true });
+    if (document.fonts) document.fonts.ready.then(fit);
+  }
   var S = window.SITE || {};
   document.querySelectorAll("[data-link]").forEach(function (el) {
     var url = S[el.getAttribute("data-link")];
