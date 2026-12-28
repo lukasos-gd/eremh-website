@@ -447,4 +447,34 @@ assert.deepEqual(await lastReq(await sp({ action: "end", kind: "normal" })), { a
   assert.equal(cleanText("👨‍👩‍👧 مرحبا می‌روم", 100), "👨‍👩‍👧 مرحبا می‌روم");
   assert.equal(cleanText("   ", 10), ""); assert.equal(cleanText("\u200d\u200c", 10), ""); assert.equal(cleanText("ab🚑", 3), "ab");
 }
+
+// webhook editor: only Discord webhook addresses, pings off unless asked, limits kept
+{
+  const { buildMessage, onRequestPost } = await import("../functions/api/hr/webhook.js");
+  const m = buildMessage({ content: "hi @everyone", embeds: [{ title: "t", color: 5, image: { url: "javascript:x" } }, {}] }, false);
+  assert.deepEqual(m.allowed_mentions.parse, []); assert.equal(m.embeds.length, 1); assert.equal(m.embeds[0].image, undefined);
+  assert.equal(typeof buildMessage({ content: "" }, false), "string");
+  const r = await onRequestPost({ env: { SESSION_SECRET: "s" }, request: new Request("https://x.dev/api/hr/webhook", { method: "POST", headers: { origin: "https://x.dev", "content-type": "application/json" }, body: "{}" }) });
+  assert.equal(r.status, 401);
+}
+
+// webhook editor with an HR login: calls only discord.com, others are refused
+{
+  const { onRequestPost } = await import("../functions/api/hr/webhook.js");
+  const { createSessionCookie } = await import("../lib/session.js");
+  const env = { SESSION_SECRET: "s".repeat(40) };
+  const login = async (hr) => (await createSessionCookie(new Request("https://x.dev/"), env, { uid: "1", name: "a", hr })).split(";")[0];
+  const real = globalThis.fetch, calls = [];
+  globalThis.fetch = async (u, i) => { calls.push([u, i]); return new Response(JSON.stringify({ id: "123456789012345678" })); };
+  const post = async (hr, body) => onRequestPost({ env, request: new Request("https://x.dev/api/hr/webhook", { method: "POST", headers: { origin: "https://x.dev", "content-type": "application/json", cookie: await login(hr) }, body: JSON.stringify(body) }) });
+  const url = "https://discord.com/api/webhooks/111111111111111111/" + "a".repeat(60);
+  assert.equal((await post(false, { action: "send", url, message: { content: "x" } })).status, 403);
+  assert.equal((await post(true, { action: "send", url: "https://evil.example/api/webhooks/1/2", message: { content: "x" } })).status, 400);
+  assert.equal(calls.length, 0);
+  assert.equal((await post(true, { action: "send", url, message: { content: "x" } })).status, 200);
+  assert.ok(calls[0][0].startsWith("https://discord.com/api/v10/webhooks/111111111111111111/") && calls[0][0].endsWith("?wait=true"));
+  assert.equal((await post(true, { action: "edit", url, messageId: "https://discord.com/channels/1/2/123456789012345678", message: { content: "y" } })).status, 200);
+  assert.equal(calls[1][1].method, "PATCH");
+  globalThis.fetch = real;
+}
 console.log("web requests ok");
