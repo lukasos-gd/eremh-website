@@ -18,6 +18,7 @@ export async function onRequestPost({ request, env }) {
   try { body = JSON.parse(text); } catch { return fail(400, "Invalid JSON."); }
 
   const db = env.DB;
+  if (body.erase) return erase(db, body.erase);          // /erase-data in the bot
   const stmts = [];
   const counts = { moderations: 0, sessions: 0, balances: 0, skipped: 0 };
   const nowSec = Math.floor(Date.now() / 1000);
@@ -116,4 +117,18 @@ export async function onRequestPost({ request, env }) {
 
   if (stmts.length) await db.batch(stmts);
   return json({ ok: true, ...counts });
+}
+
+// Deletes one member. Where they only appear as the staff member, the record stays and their name is removed.
+async function erase(db, e) {
+  const uid = idStr(e.user_id);
+  if (!uid || uid === "0") return fail(400, "Invalid user.");
+  const run = (sql, ...args) => db.prepare(sql).bind(...args);
+  const stmts = ["balances", "tickets", "applications", "requests"].map((t) => run(`DELETE FROM ${t} WHERE user_id = ?`, uid));
+  const robloxId = idStr(e.roblox_id);
+  if (robloxId) stmts.push(run("DELETE FROM moderations WHERE roblox_id = ?", robloxId));
+  stmts.push(run("UPDATE moderations SET moderator_id = '0', moderator_name = 'Deleted user' WHERE moderator_id = ?", uid));
+  stmts.push(run("UPDATE sessions SET host_id = '0', host_name = 'Deleted user' WHERE host_id = ?", uid));
+  await db.batch(stmts);
+  return json({ ok: true, erased: true });
 }

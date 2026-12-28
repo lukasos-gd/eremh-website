@@ -425,4 +425,19 @@ const lastReq = async (r) => JSON.parse(sqlite.prepare("SELECT payload FROM requ
 assert.deepEqual(await lastReq(await sp({ action: "start", kind: "christmas", note: " Merry " })), { action: "start", kind: "christmas", note: "Merry" });
 assert.deepEqual(await lastReq(await sp({ action: "vote", kind: "snowball", votes_required: 4, when: "Sat" })), { action: "vote", kind: "snowball", votes_required: 4, when: "Sat" });
 assert.deepEqual(await lastReq(await sp({ action: "end", kind: "normal" })), { action: "end", kind: "normal" });
+
+// /erase-data: only with the secret, removes the member, keeps other people's data
+{
+  const { onRequestPost } = await import("../functions/api/ingest.js");
+  const count = (sql) => sqlite.prepare(sql).get().c;
+  sqlite.exec("INSERT OR REPLACE INTO balances VALUES ('111','A',1,1,1), ('222','B',1,1,1)");
+  sqlite.exec("INSERT OR REPLACE INTO moderations VALUES ('e1','900','X','ban',NULL,'r','111','A',1), ('e2','901','Y','kick',NULL,'r','222','B',1)");
+  const post = (auth) => onRequestPost({ env: { DB, INGEST_SECRET: "k" }, request: new Request("https://x.dev/api/ingest", { method: "POST", headers: { authorization: auth }, body: JSON.stringify({ erase: { user_id: "111", roblox_id: "901" } }) }) });
+  assert.equal((await post("Bearer no")).status, 401);
+  assert.equal((await (await post("Bearer k")).json()).erased, true);
+  assert.equal(count("SELECT COUNT(*) c FROM balances WHERE user_id='111'"), 0);
+  assert.equal(count("SELECT COUNT(*) c FROM balances WHERE user_id='222'"), 1);
+  assert.equal(count("SELECT COUNT(*) c FROM moderations WHERE case_id='e1' AND moderator_name='Deleted user'"), 1);
+  assert.equal(count("SELECT COUNT(*) c FROM moderations WHERE case_id='e2'"), 0);
+}
 console.log("web requests ok");
