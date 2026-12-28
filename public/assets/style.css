@@ -283,3 +283,6 @@ header.compact nav.main a{padding:13px 4px;border-bottom:1px solid rgba(255,255,
 header.site .wrap{max-width:1320px}
 header.site nav.main a{padding-left:9px;padding-right:9px;letter-spacing:.04em}
 header.site.compact nav.main a{padding-left:4px;padding-right:4px}
+/* short windows: the open menu scrolls on its own */
+header.site nav.main.open{max-height:calc(100vh - 58px);max-height:calc(100dvh - 58px);overflow-y:auto;overscroll-behavior:contain;flex-wrap:nowrap}
+header.site nav.main.open a{flex-shrink:0}
