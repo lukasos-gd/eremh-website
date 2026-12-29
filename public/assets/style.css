@@ -265,3 +265,8 @@ a{color:var(--blue)}
 .skip{position:absolute;left:8px;top:-60px;z-index:20;background:var(--yellow);color:var(--ink);padding:10px 14px}
 .skip:focus{top:8px}
 #content:focus{outline:none}
+
+/* long names, huge text, narrow and foldable screens */
+:root{color-scheme:light}
+body{overflow-wrap:anywhere}
+.tk-row>*,.log-row>*,.rule>*{min-width:0}

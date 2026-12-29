@@ -2,7 +2,7 @@
 window.$h = function (tag, cls, text) {
   var e = document.createElement(tag);
   if (cls) e.className = cls;
-  if (text != null) e.textContent = text;
+  if (text != null) { e.textContent = text; e.dir = "auto"; }
   return e;
 };
 window.$fmt = {
@@ -50,6 +50,7 @@ window.$follow = function (id, done) {
   })();
 };
 window.$field = function (labelText, control) {
+  if (control.tagName === "TEXTAREA" || control.type === "text") control.dir = "auto";
   var wrap = $h("label", "field"); wrap.appendChild($h("span", "", labelText)); wrap.appendChild(control); return wrap;
 };
 

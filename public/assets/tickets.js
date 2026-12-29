@@ -18,7 +18,9 @@
       forms[select.value].fields.forEach(function (f) {
         var el = $h(f.long ? "textarea" : "input"); if (!f.long) el.type = "text";
         el.maxLength = f.max; el.placeholder = f.hint || "";
-        inputs.push(el); fields.appendChild($field(f.label, el));
+        var wrap = $field(f.label, el), count = $h("small", "", "0/" + f.max);     // shows when a long paste was cut off
+        el.addEventListener("input", function () { count.textContent = el.value.length + "/" + f.max; });
+        wrap.appendChild(count); inputs.push(el); fields.appendChild(wrap);
       });
     }
     function say(text, good) { out.textContent = ""; out.appendChild($h("div", "note" + (good ? " good" : ""), text)); }
@@ -34,7 +36,7 @@
           say(message || (status === "done" ? "Your ticket is open in Discord." : "That failed."), status === "done");
           if (status === "done") inputs.forEach(function (i) { i.value = ""; });
         });
-      }).catch(function () { send.disabled = false; say("Couldn't reach the website."); });
+      }).catch(function () { send.disabled = false; say("Couldn't reach the website. Check your connection, and check Discord before sending again."); });
     });
     var wrapEl = $h("div"); wrapEl.appendChild(panel); wrapEl.appendChild(out); show(wrapEl);
   }).catch(function () { show($h("div", "alert", "The ticket form can't be reached right now.")); });

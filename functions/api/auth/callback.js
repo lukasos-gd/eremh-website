@@ -45,7 +45,7 @@ export async function onRequestGet({ request, env }) {
 
     const cookie = await createSessionCookie(request, env, {
       uid: user.id,
-      name: String(member.nick || user.global_name || user.username || "Member").slice(0, 60),
+      name: String(member.nick || user.global_name || user.username || "Member").slice(0, 60).replace(/[\ud800-\udbff]$/, ""),
       avatar: user.avatar || null,
       staff: hasStaffRole(member.roles, env),
       hr: hasHrRole(member.roles, env),

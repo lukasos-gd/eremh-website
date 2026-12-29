@@ -70,7 +70,7 @@
           if (status === "done") { say(message || "Application submitted.", true); setTimeout(function () { location.reload(); }, 3500); return; }
           send.disabled = cancel.disabled = false; say(message || "That failed.");
         });
-      }).catch(function () { send.disabled = cancel.disabled = false; say("Couldn't reach the website."); });
+      }).catch(function () { send.disabled = cancel.disabled = false; say("Couldn't reach the website. Check your connection, and check Discord before sending again."); });
     });
     return wrapEl;
   }

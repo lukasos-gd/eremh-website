@@ -440,4 +440,11 @@ assert.deepEqual(await lastReq(await sp({ action: "end", kind: "normal" })), { a
   assert.equal(count("SELECT COUNT(*) c FROM moderations WHERE case_id='e1' AND moderator_name='Deleted user'"), 1);
   assert.equal(count("SELECT COUNT(*) c FROM moderations WHERE case_id='e2'"), 0);
 }
+
+// emoji, Arabic/Persian and invisible-only input
+{
+  const { cleanText } = await import("../lib/guard.js");
+  assert.equal(cleanText("👨‍👩‍👧 مرحبا می‌روم", 100), "👨‍👩‍👧 مرحبا می‌روم");
+  assert.equal(cleanText("   ", 10), ""); assert.equal(cleanText("\u200d\u200c", 10), ""); assert.equal(cleanText("ab🚑", 3), "ab");
+}
 console.log("web requests ok");
