@@ -21,7 +21,7 @@
   function noter(el) { return function (text, good) { el.textContent = ""; if (text) el.appendChild($h("div", "note" + (good ? " good" : ""), text)); }; }
 
   function build() {
-    var defs = [["apps", "Applications"], ["add", "Add application"], ["forms", "Forms"]];
+    var defs = [["apps", "Applications"], ["add", "Add application"], ["forms", "Forms"], ["hook", "Webhook editor"]];
     var tabs = $h("div", "tabs"), wrap = $h("div"), panes = {}, buttons = {};
     wrap.appendChild(tabs); wrap.appendChild($h("div", "sp40"));
     defs.forEach(function (d) {
@@ -30,7 +30,7 @@
       b.addEventListener("click", function () { pick(d[0]); });
     });
     show(wrap);
-    var loaders = { apps: buildApps, add: buildAdd, forms: buildForms };
+    var loaders = { apps: buildApps, add: buildAdd, forms: buildForms, hook: window.$webhookEditor };
     function pick(which) {
       defs.forEach(function (d) { buttons[d[0]].setAttribute("aria-pressed", d[0] === which); panes[d[0]].hidden = d[0] !== which; });
       if (!panes[which].dataset.loaded) { panes[which].dataset.loaded = "1"; loaders[which](panes[which]); }
@@ -165,6 +165,8 @@
         tog.disabled = true;
         send("/api/hr/forms", { action: "open", id: f.id, open: !f.open }, say, function (ok, message) { say(message, ok); load(); });
       });
+      var post = $h("button", "btn small", "Post to Discord"); post.type = "button"; right.appendChild(post);
+      post.addEventListener("click", function () { card(f); });
       if (!f.builtin) {
         var ed = $h("button", "btn small", "Edit"), del = $h("button", "btn small", "Delete"); ed.type = del.type = "button";
         right.appendChild(ed); right.appendChild(del);
@@ -178,18 +180,38 @@
       r.appendChild(left); r.appendChild(right);
       return r;
     }
+    function card(f) {
+      editor.textContent = "";
+      var channel = $h("input"); channel.type = "text"; channel.inputMode = "numeric"; channel.maxLength = 25; channel.placeholder = "Channel ID";
+      var color = $h("input"); color.type = "color"; color.value = "#ffdd00";
+      var panel = $h("div", "panel hook-grid-one");
+      panel.appendChild($h("b", "", "Post \"" + f.title + "\" to Discord"));
+      panel.appendChild($field("Channel ID", channel)); panel.appendChild($field("Side colour", color));
+      var go = $h("button", "btn primary small", "Post"), cancel = $h("button", "btn small", "Cancel"); go.type = cancel.type = "button";
+      var rw = $h("div", "btnrow"); rw.appendChild(go); rw.appendChild(cancel); panel.appendChild(rw);
+      editor.appendChild(panel);
+      cancel.addEventListener("click", function () { editor.textContent = ""; });
+      go.addEventListener("click", function () {
+        if (!/^\d{15,22}$/.test(channel.value.trim())) return say("Paste the channel ID (numbers only).");
+        go.disabled = true;
+        send("/api/hr/forms", { action: "post", id: f.id, channel_id: channel.value.trim(), color: color.value }, say, function (ok, message) {
+          say(message, ok); go.disabled = false; if (ok) editor.textContent = "";
+        });
+      });
+    }
     function edit(f) {
       editor.textContent = "";
       var title = $h("input"); title.type = "text"; title.maxLength = 80; title.value = f ? f.title : "";
       var desc = $h("textarea"); desc.maxLength = 1000; desc.value = f ? f.description : ""; desc.placeholder = "Requirements or a short intro (optional)";
       var qs = $h("textarea"); qs.rows = 8; qs.placeholder = "One question per line (1 to 25)"; qs.value = f ? f.questions.join("\n") : "";
       var role = $h("input"); role.type = "text"; role.inputMode = "numeric"; role.maxLength = 25; role.placeholder = "Role ID to give when accepted (optional)"; role.value = f && f.accept_role_id ? f.accept_role_id : "";
+      var needs = $h("input"); needs.type = "text"; needs.maxLength = 250; needs.placeholder = "Role IDs, separated by commas (optional)"; needs.value = f ? (f.required_role_ids || []).join(", ") : "";
       var open = $h("select"); [["1", "Open (members can apply)"], ["0", "Closed"]].forEach(function (o) { var op = $h("option", "", o[1]); op.value = o[0]; open.appendChild(op); });
       open.value = !f || f.open ? "1" : "0";
       var panel = $h("div", "panel");
       panel.appendChild($h("b", "", f ? "Edit form" : "New form"));
       panel.appendChild($field("Title", title)); panel.appendChild($field("Description", desc)); panel.appendChild($field("Questions", qs));
-      panel.appendChild($field("Role when accepted", role)); panel.appendChild($field("Status", open));
+      panel.appendChild($field("Roles needed to apply (all of them)", needs)); panel.appendChild($field("Role when accepted", role)); panel.appendChild($field("Status", open));
       var save = $h("button", "btn primary small", "Save form"), cancel = $h("button", "btn small", "Cancel"); save.type = cancel.type = "button";
       var rw = $h("div", "btnrow"); rw.appendChild(save); rw.appendChild(cancel); panel.appendChild(rw);
       editor.appendChild(panel);
@@ -199,7 +221,7 @@
         if (!title.value.trim()) return say("Give the form a title.");
         if (!questions.length || questions.length > 25) return say("A form needs 1 to 25 questions, one per line.");
         save.disabled = true;
-        send("/api/hr/forms", { action: "save", id: f ? f.id : null, title: title.value, description: desc.value, questions: questions, accept_role_id: role.value.trim(), open: open.value === "1" }, say, function (ok, message) {
+        send("/api/hr/forms", { action: "save", id: f ? f.id : null, title: title.value, description: desc.value, questions: questions, accept_role_id: role.value.trim(), required_role_ids: needs.value.split(/[\s,]+/).filter(Boolean), open: open.value === "1" }, say, function (ok, message) {
           say(message, ok); save.disabled = false; if (ok) { editor.textContent = ""; load(); }
         });
       });

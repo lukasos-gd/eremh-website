@@ -408,7 +408,7 @@ assert.equal((await formPost({ action: "open" })).status, 400);
 assert.equal((await formPost({ action: "delete" })).status, 400);
 r = await formPost({ action: "save", title: " Event team ", description: "d", questions: ["  Why? ", "How?"], accept_role_id: "123", open: true }); assert.equal(r.status, 200);
 assert.deepEqual(JSON.parse(sqlite.prepare("SELECT payload FROM requests WHERE id=?").get((await r.json()).id).payload),
-  { action: "save", id: null, title: "Event team", description: "d", questions: ["Why?", "How?"], accept_role_id: "123", open: true });
+  { action: "save", id: null, title: "Event team", description: "d", questions: ["Why?", "How?"], accept_role_id: "123", open: true, required_role_ids: [] });
 console.log("applications ok");
 
 // ---- SSU sessions ----
@@ -476,5 +476,21 @@ assert.deepEqual(await lastReq(await sp({ action: "end", kind: "normal" })), { a
   assert.equal((await post(true, { action: "edit", url, messageId: "https://discord.com/channels/1/2/123456789012345678", message: { content: "y" } })).status, 200);
   assert.equal(calls[1][1].method, "PATCH");
   globalThis.fetch = real;
+}
+
+// required roles survive the bot's sync and come back to HR; posting a card is validated
+{
+  const ingest = (await import("../functions/api/ingest.js")).onRequestPost;
+  const forms = await import("../functions/api/hr/forms.js");
+  const { createSessionCookie } = await import("../lib/session.js");
+  const env = { DB, INGEST_SECRET: "k", SESSION_SECRET: "s".repeat(40) };
+  const push = { app_forms: [{ id: "f1", title: "T", description: "", questions: ["q"], open: true, required_role_ids: ["123456789012345678"] }] };
+  assert.equal((await ingest({ env, request: new Request("https://x.dev/api/ingest", { method: "POST", headers: { authorization: "Bearer k" }, body: JSON.stringify(push) }) })).status, 200);
+  const cookie = (await createSessionCookie(new Request("https://x.dev/"), env, { uid: "9", name: "a", hr: true })).split(";")[0];
+  const got = await (await forms.onRequestGet({ env, request: new Request("https://x.dev/api/hr/forms", { headers: { cookie } }) })).json();
+  assert.deepEqual(got.forms[0].required_role_ids, ["123456789012345678"]);
+  const post = (body) => forms.onRequestPost({ env, request: new Request("https://x.dev/api/hr/forms", { method: "POST", headers: { origin: "https://x.dev", "content-type": "application/json", cookie }, body: JSON.stringify(body) }) });
+  assert.equal((await post({ action: "post", id: "f1", channel_id: "x", color: "#ffdd00" })).status, 400);
+  assert.equal((await post({ action: "post", id: "f1", channel_id: "123456789012345678", color: "#ffdd00" })).status, 200);
 }
 console.log("web requests ok");

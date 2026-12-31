@@ -1,13 +1,7 @@
-// HR webhook editor: build a message, preview it, send it or edit one the webhook sent before.
+// HR webhook editor (a tab in the HR area): build a message, preview it, send it or edit one the webhook sent before.
 (function () {
-  var root = document.getElementById("hook");
-  function show(node) { root.textContent = ""; var w = $h("div", "wrap"); w.appendChild(node); root.appendChild(w); }
-
-  $api("/api/hr/webhook").then(function (res) {
-    if (res.status === 401) return show($loginBox("Log in to use the webhook editor."));
-    if (!res.ok) return show($h("div", "alert", res.data.error || "This page is for HR only."));
-    show(editor());
-  }).catch(function () { show($h("div", "alert", "The editor can't be reached right now.")); });
+  // hr.js calls this for the "Webhook editor" tab, which only exists for HR (the server checks again on every send)
+  window.$webhookEditor = function (pane) { pane.appendChild(editor()); };
 
   function input(value, max, hint, long) {
     var el = $h(long ? "textarea" : "input"); if (!long) el.type = "text";

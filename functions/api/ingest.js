@@ -1,5 +1,6 @@
 // POST /api/ingest -> the bot sends new moderation records, session info sheets and balances here.
 // Protected by a shared secret (INGEST_SECRET); everything is an upsert, so sending the same record twice is harmless.
+import { FORM_RULES_TABLE } from "../../lib/formRules.js";
 import { json, fail } from "../../lib/http.js";
 import { safeEqual } from "../../lib/crypto.js";
 import { str, idStr, int } from "../../lib/validate.js";
@@ -76,13 +77,17 @@ export async function onRequestPost({ request, env }) {
 
   // "app_forms" is the full list of application forms (an empty list clears it)
   if (Array.isArray(body.app_forms)) {
+    stmts.push(db.prepare(FORM_RULES_TABLE));
     stmts.push(db.prepare("DELETE FROM app_forms"));
+    stmts.push(db.prepare("DELETE FROM app_form_rules"));
     for (const f of body.app_forms.slice(0, 40)) {
       const id = str(f.id, 30), title = str(f.title, 80);
       const questions = Array.isArray(f.questions) ? f.questions.slice(0, 25).map((q) => str(q, 300)) : [];
       if (!id || !title || !questions.length) { counts.skipped++; continue; }
       stmts.push(db.prepare("INSERT OR REPLACE INTO app_forms (id, title, description, questions, open, builtin, accept_role_id, updated_at) VALUES (?,?,?,?,?,?,?,?)")
         .bind(id, title, str(f.description, 2500), JSON.stringify(questions), f.open === true ? 1 : 0, f.builtin === true ? 1 : 0, idStr(f.accept_role_id), nowSec));
+      const needs = Array.isArray(f.required_role_ids) ? f.required_role_ids.map(idStr).filter(Boolean).slice(0, 10) : [];
+      if (needs.length) stmts.push(db.prepare("INSERT OR REPLACE INTO app_form_rules (id, roles) VALUES (?,?)").bind(id, JSON.stringify(needs)));
     }
   }
 

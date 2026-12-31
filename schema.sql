@@ -12,3 +12,4 @@ CREATE TABLE IF NOT EXISTS tickets (channel_id TEXT PRIMARY KEY, user_id TEXT NO
 CREATE TABLE IF NOT EXISTS app_forms (id TEXT PRIMARY KEY, title TEXT NOT NULL, description TEXT NOT NULL, questions TEXT NOT NULL, open INTEGER NOT NULL, builtin INTEGER NOT NULL, accept_role_id TEXT, updated_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS applications (id INTEGER PRIMARY KEY, form_id TEXT NOT NULL, form_title TEXT NOT NULL, user_id TEXT NOT NULL, user_name TEXT NOT NULL, answers TEXT NOT NULL, status TEXT NOT NULL, source TEXT NOT NULL, submitted_at INTEGER NOT NULL, decided_at INTEGER, decided_by TEXT, reason TEXT);
 CREATE INDEX IF NOT EXISTS idx_applications_user ON applications(user_id);
+CREATE TABLE IF NOT EXISTS app_form_rules (id TEXT PRIMARY KEY, roles TEXT NOT NULL);

@@ -303,3 +303,4 @@ header.site nav.main.open a{flex-shrink:0}
 .hook-grid .note{color:var(--ink)}
 .hook-grid .field input[type=color]{height:44px;padding:4px;cursor:pointer}
 .hook-grid h2{margin-bottom:12px}
+.hook-grid-one .field input[type=color]{height:44px;padding:4px;cursor:pointer}
